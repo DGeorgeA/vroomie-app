@@ -4,6 +4,12 @@ import { format } from 'date-fns';
 import { getDiagnosticMetadata } from './diagnosticDictionary';
 import { getFaultNarrative } from './audioMatchingEngine';
 
+export function reportFindingStatus(anomalies = []) {
+  if (!anomalies?.length) return 'NO SUPPORTED ANOMALY';
+  return anomalies.every(a => a.isPossibleOnly)
+    ? 'POSSIBLE TRACE - CHECK REQUIRED' : 'ANOMALY INDICATION - VERIFY';
+}
+
 export function generatePDFReport(vehicleId, historyData, aggregatedTrends) {
   const doc = new jsPDF();
   const dateStr = format(new Date(), "MMM d, yyyy - h:mm a");
@@ -71,11 +77,10 @@ export function generatePDFReport(vehicleId, historyData, aggregatedTrends) {
   
   const historyBody = [];
   historyData.forEach(session => {
-    const time = format(new Date(session.processed_at || session.created_date), "MMM d, yyyy - h:mm a");
-    const status = (session.anomalies_detected && session.anomalies_detected.length > 0) 
-      ? "\u203C ANOMALY DETECTED" // Fallback warning icon for jsPDF limits
-      : "OK HEALTHY";
-    const confidence = session.confidence_score ? `${session.confidence_score.toFixed(1)}%` : "N/A";
+    const time = format(new Date(session.created_at || session.processed_at || session.created_date), "MMM d, yyyy - h:mm a");
+    const status = reportFindingStatus(session.anomalies_detected);
+    const confidence = session.anomalies_detected?.some(a => a.isPossibleOnly)
+      ? 'Check required' : session.confidence_score ? `${session.confidence_score.toFixed(1)}%` : 'N/A';
     
     if (session.anomalies_detected && session.anomalies_detected.length > 0) {
       session.anomalies_detected.forEach(anom => {
@@ -88,7 +93,7 @@ export function generatePDFReport(vehicleId, historyData, aggregatedTrends) {
   
   doc.autoTable({
     startY: finalY + 5,
-    head: [['Timestamp', 'Session Results', 'Identified Sound Metric', 'Severity Level', 'Network Confidence']],
+    head: [['Timestamp', 'Session Results', 'Identified Sound Metric', 'Severity Level', 'Match Strength']],
     body: historyBody,
     theme: 'grid',
     headStyles: { fillColor: [40, 40, 40] }
@@ -120,19 +125,20 @@ export function generatePDFReport(vehicleId, historyData, aggregatedTrends) {
 
 export function generateCSVReport(vehicleId, historyData) {
   let csvContent = "data:text/csv;charset=utf-8,";
-  csvContent += "Timestamp,Session Status,Anomaly Name,Severity,Confidence\n";
+  csvContent += "Timestamp,Session Status,Anomaly Name,Severity,Match Strength\n";
   
   historyData.forEach(session => {
-    const time = format(new Date(session.processed_at || session.created_date), "yyyy-MM-dd HH:mm:ss");
-    const status = (session.anomalies_detected && session.anomalies_detected.length > 0) ? "Anomaly Detected" : "Healthy";
-    const conf = session.confidence_score ? session.confidence_score.toFixed(1) : "";
+    const time = format(new Date(session.created_at || session.processed_at || session.created_date), "yyyy-MM-dd HH:mm:ss");
+    const status = reportFindingStatus(session.anomalies_detected);
+    const conf = session.anomalies_detected?.some(a => a.isPossibleOnly)
+      ? 'Check required' : session.confidence_score ? `${session.confidence_score.toFixed(1)}%` : '';
     
     if (session.anomalies_detected && session.anomalies_detected.length > 0) {
       session.anomalies_detected.forEach(anom => {
-        csvContent += `"${time}","${status}","${anom.type}","${anom.severity}","${conf}%"\n`;
+        csvContent += `"${time}","${status}","${anom.type}","${anom.severity}","${conf}"\n`;
       });
     } else {
-      csvContent += `"${time}","${status}","None","","${conf}%"\n`;
+      csvContent += `"${time}","${status}","None","","${conf}"\n`;
     }
   });
   
@@ -148,11 +154,11 @@ export function generateCSVReport(vehicleId, historyData) {
 
 export function generateSingleEntryPDFReport(entryData) {
   const doc = new jsPDF();
-  const timeStr = entryData.processed_at 
-    ? format(new Date(entryData.processed_at), "MMM d, yyyy - h:mm a")
+  const timeStr = (entryData.created_at || entryData.processed_at)
+    ? format(new Date(entryData.created_at || entryData.processed_at), "MMM d, yyyy - h:mm a")
     : format(new Date(entryData.created_date || new Date()), "MMM d, yyyy - h:mm a");
     
-  const safeFilenameTime = format(new Date(entryData.processed_at || entryData.created_date || new Date()), "yyyy-MM-dd_HH-mm-ss");
+  const safeFilenameTime = format(new Date(entryData.created_at || entryData.processed_at || entryData.created_date || new Date()), "yyyy-MM-dd_HH-mm-ss");
   
   const hasAnomalies = entryData.anomalies_detected && entryData.anomalies_detected.length > 0;
   const primaryAnomaly = hasAnomalies ? entryData.anomalies_detected[0] : null;
@@ -183,15 +189,11 @@ export function generateSingleEntryPDFReport(entryData) {
     doc.setFont("helvetica", "normal");
     doc.text(`Timestamp: ${timeStr}`, 14, 58);
     
-    const dominantStatus = hasAnomalies 
-      ? entryData.anomalies_detected.some(a => a.status === 'anomaly' || ['critical', 'high'].includes(a.severity)) 
-        ? "!! ANOMALY DETECTED !!" 
-        : "⚠️ POTENTIAL ANOMALY - UNCERTAIN" 
-      : "OK - NO ANOMALY";
+    const dominantStatus = reportFindingStatus(entryData.anomalies_detected);
       
     doc.setFont("helvetica", "bold");
-    if (dominantStatus.includes("ANOMALY DETECTED")) doc.setTextColor(220, 38, 38); // Red
-    else if (dominantStatus.includes("POTENTIAL")) doc.setTextColor(202, 138, 4); // Yellow
+    if (dominantStatus.includes("ANOMALY INDICATION")) doc.setTextColor(220, 38, 38); // Red
+    else if (dominantStatus.includes("POSSIBLE TRACE")) doc.setTextColor(202, 138, 4); // Yellow
     else doc.setTextColor(22, 163, 74); // Green
     
     doc.text(`Status: ${dominantStatus}`, 14, 66);
@@ -219,7 +221,8 @@ export function generateSingleEntryPDFReport(entryData) {
       doc.text(`Severity Level: N/A`, 14, 94);
     }
 
-    doc.text(`Match Confidence: ${entryData.confidence_score ? entryData.confidence_score.toFixed(1) + '%' : 'N/A'}`, 14, 112);
+    doc.text(primaryAnomaly?.isPossibleOnly ? 'Possible trace: mechanic verification required'
+      : `Match Strength: ${entryData.confidence_score ? entryData.confidence_score.toFixed(1) + '%' : 'N/A'}`, 14, 112);
     // sourceFile is the field the detection engine actually writes
     const matchedRef = hasAnomalies ? (primaryAnomaly.sourceFile || primaryAnomaly.matchedFile) : null;
     if (matchedRef) {
@@ -242,13 +245,15 @@ export function generateSingleEntryPDFReport(entryData) {
       const fixText = narrative?.fix || getDiagnosticMetadata(primaryAnomaly.type).fix;
       const natureText = narrative?.nature ? `\n\nNature of Issue: ${narrative.nature}` : '';
 
-      if (sev === 'critical' || sev === 'high') {
+      if (primaryAnomaly.isPossibleOnly) {
+        insightText = `POSSIBLE TRACE - CHECK REQUIRED.\n${primaryAnomaly.statement}\nThis is an audio indication, not a confirmed mechanical diagnosis. Do not replace parts based on this recording alone.`;
+      } else if (sev === 'critical' || sev === 'high') {
         insightText = `SUGGESTED ACTION: IMMEDIATE CHECK REQUIRED.\nThis acoustic signature strongly correlates with severe engine breakdown.${natureText}\n\nRecommended Fix: ${fixText}`;
       } else {
         insightText = `SUGGESTED ACTION: MONITOR / MINOR SERVICE.\nAcoustic anomalies detected but currently operating within secondary margins.${natureText}\n\nRecommended Fix: ${fixText}`;
       }
     } else {
-      insightText = "SUGGESTED ACTION: NONE.\nNo acoustic signatures of mechanical failure were matched.\nThe active engine block sounds perfectly healthy within normal operating frequency bands.";
+      insightText = "No supported anomaly was detected in this recording.\nThis does not establish that the vehicle is fault-free. Consult a mechanic if symptoms persist.";
     }
 
     doc.setFontSize(10);

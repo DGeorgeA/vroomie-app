@@ -13,6 +13,7 @@ const ComingSoon            = lazy(() => import(/* webpackChunkName: "coming-soo
 const ValidationBench       = lazy(() => import(/* webpackChunkName: "validation" */ "./ValidationBench"));
 const TestDetection         = lazy(() => import(/* webpackChunkName: "test-detection" */ "./TestDetection"));
 const ApiDocs               = lazy(() => import(/* webpackChunkName: "api-docs" */ "./ApiDocs"));
+const INTERNAL_TOOLS_ENABLED = import.meta.env.DEV || import.meta.env.VITE_ENABLE_INTERNAL_TOOLS === 'true';
 
 function PageSkeleton() {
   return (
@@ -50,17 +51,17 @@ function PagesContent() {
       <Suspense fallback={<PageSkeleton />}>
         <Routes>
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/validate-audio" element={
+        {INTERNAL_TOOLS_ENABLED && <Route path="/validate-audio" element={
           <Layout currentPageName="Validate Audio">
             <ValidationBench />
           </Layout>
-        } />
+        } />}
 
-        <Route path="/test-detection" element={
+        {INTERNAL_TOOLS_ENABLED && <Route path="/test-detection" element={
           <Layout currentPageName="Test Detection">
             <TestDetection />
           </Layout>
-        } />
+        } />}
 
         <Route path="/subscribe" element={
           <Layout currentPageName="Subscription">

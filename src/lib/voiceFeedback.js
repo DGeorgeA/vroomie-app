@@ -22,6 +22,7 @@
  */
 
 import { Logger } from './logger';
+import { traceStatement } from './traceDetection';
 
 // ─── Voice profile per locale ─────────────────────────────────────────────────
 const VOICE_PROFILES = {
@@ -42,14 +43,18 @@ const TRANSLATIONS = {
   'hi-IN': {
     scanComplete:   'स्कैन पूरी हुई।',
     issueDetected:  'समस्या मिली:',
-    noAnomaly:      'कोई समस्या नहीं मिली।',
+    noAnomaly:      'इस रिकॉर्डिंग में कोई समर्थित असामान्य ध्वनि नहीं मिली। यह वाहन के स्वस्थ होने की पुष्टि नहीं है।',
+    tracePrefix:    'इस समस्या का हल्का संकेत हो सकता है:',
+    traceCheck:     'कृपया अपने स्थानीय मैकेनिक से जल्दी जाँच करवाएँ।',
     visitWorkshop:  'कृपया कार वर्कशॉप जाएं।',
     unableToDetect: 'पता लगाने में असमर्थ। कृपया पुनः प्रयास करें।',
   },
   'ta-IN': {
     scanComplete:   'ஸ்கேன் முடிந்தது.',
     issueDetected:  'பிரச்சனை கண்டுபிடிக்கப்பட்டது:',
-    noAnomaly:      'எந்த பிரச்சனையும் இல்லை.',
+    noAnomaly:      'இந்தப் பதிவில் அறியப்பட்ட கோளாறு ஒலி கண்டறியப்படவில்லை. இது வாகனம் நன்றாக இருப்பதற்கான உறுதி அல்ல.',
+    tracePrefix:    'இந்தக் கோளாறின் சிறிய அறிகுறி இருக்கலாம்:',
+    traceCheck:     'உங்கள் உள்ளூர் மெக்கானிக்கிடம் விரைவாகச் சரிபார்க்கவும்.',
     visitWorkshop:  'தயவுசெய்து ஒரு வொர்க்ஷாப்பிற்கு வாருங்கள்.',
     unableToDetect: 'கண்டறிய முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
   },
@@ -58,7 +63,7 @@ const TRANSLATIONS = {
 const DEFAULT_PHRASES = {
   scanComplete:  'Scan complete.',
   issueDetected: 'Issue detected:',
-  noAnomaly:     'No anomalies found. Your vehicle sounds healthy.',
+  noAnomaly:     'No supported anomaly was detected in this recording. This does not confirm that your vehicle is fault-free.',
   visitWorkshop: 'Please visit a workshop and share your Vroomie report.',
   unableToDetect: 'Unable to detect. Please try again.',
 };
@@ -152,20 +157,31 @@ export function speakText(text, lang) {
  * Build a natural-sounding summary and speak it.
  * Called from AudioRecorder after recording stops.
  */
+export function buildScanMessage(anomalies, lang) {
+  const t = TRANSLATIONS[lang] || DEFAULT_PHRASES;
+  if (!anomalies || anomalies.length === 0) {
+    return [t.scanComplete, t.noAnomaly].join(' ');
+  }
+  const strong = anomalies.filter(a => !a.isPossibleOnly);
+  const traces = anomalies.filter(a => a.isPossibleOnly);
+  const parts = [t.scanComplete];
+  if (strong.length) {
+    const names = [...new Set(strong.map(a => a.type))].join(', ');
+    parts.push(t.issueDetected, names + '.', t.visitWorkshop);
+  }
+  if (traces.length) {
+    const names = [...new Set(traces.map(a => a.type))].join(', ');
+    parts.push(t.tracePrefix ? `${t.tracePrefix} ${names}. ${t.traceCheck}` : traceStatement(names));
+  }
+  return parts.join(' ');
+}
+
 export function speakScanResult(anomalies, lang) {
   if (!window.speechSynthesis) return;
-
-  const t = TRANSLATIONS[lang] || DEFAULT_PHRASES;
-
-  let message;
-  if (!anomalies || anomalies.length === 0) {
-    message = [t.scanComplete, t.noAnomaly].join(' ');
-  } else {
-    const names = [...new Set(anomalies.map(a => a.type))].join(', ');
-    message = [t.scanComplete, t.issueDetected, names + '.', t.visitWorkshop].join(' ');
-  }
-
-  speakText(message, lang);
+  // Unsupported translations use a matching English voice, not an English
+  // sentence read with an unrelated locale's pronunciation.
+  const speechLang = TRANSLATIONS[lang] || lang?.startsWith('en') ? lang : 'en-US';
+  speakText(buildScanMessage(anomalies, lang), speechLang);
 }
 
 /**

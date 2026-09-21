@@ -5,6 +5,10 @@
   "homepage": "https://vroomie.in",
   "type": "module",
   "scripts": {
+    "test": "vitest run --config vitest.config.js && node scripts/qa_basic_path.mjs",
+    "test:basic": "node scripts/qa_basic_path.mjs",
+    "references:review": "node scripts/review_reference_uploads.mjs",
+    "references:build": "node scripts/build_reference_fingerprints.mjs",
     "dev": "vite",
     "build": "vite build",
     "build:staging": "vite build --mode staging",

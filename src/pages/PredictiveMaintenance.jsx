@@ -14,8 +14,10 @@ import { screenForEthanolIndicators } from "@/lib/ethanolScreening";
 import { toast } from 'sonner';
 import { LANGUAGES } from '@/utils/voice';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function PredictiveMaintenance() {
+  const { user, loading: authLoading } = useAuth();
   const [selectedVehicle, setSelectedVehicle] = useState(null);
   const [analyses, setAnalyses] = useState([]);
   const [analysesLoading, setAnalysesLoading] = useState(false);
@@ -121,10 +123,22 @@ export default function PredictiveMaintenance() {
     };
   }, [removeInteractionListeners]);
 
-  // ─── Data fetching: ALL analyses, no vehicle filter ────────────────────────
+  // ─── Data fetching: signed-in user's analyses ─────────────────────────────
   // Reports are fetched ONLY from persisted DB entries, NEVER generated on render.
   useEffect(() => {
     let isMounted = true;
+
+    if (authLoading) {
+      setAnalysesLoading(true);
+      return () => { isMounted = false; };
+    }
+
+    if (!user?.id) {
+      setAnalyses([]);
+      setAnalysesLoading(false);
+      return () => { isMounted = false; };
+    }
+
     setAnalysesLoading(true);
 
     const fetchAnalyses = async () => {
@@ -132,6 +146,7 @@ export default function PredictiveMaintenance() {
         const { data, error } = await supabase
           .from('analyses')
           .select('*')
+          .eq('user_id', user.id)
           .neq('status', 'rejected') // abort-telemetry rows are diagnostics, not user history
           .order('created_at', { ascending: false })
           .limit(50);
@@ -167,10 +182,10 @@ export default function PredictiveMaintenance() {
     // Realtime: push new rows automatically — triggered ONLY by recording completion.
     // Deduplicates by id to prevent double-entry when refetch also runs.
     const channel = supabase
-      .channel('realtime:analyses:all')
+      .channel(`realtime:analyses:${user.id}`)
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'analyses' },
+        { event: 'INSERT', schema: 'public', table: 'analyses', filter: `user_id=eq.${user.id}` },
         (payload) => {
           if (isMounted) {
             // Abort-telemetry rows (status 'rejected') are remote diagnostics —
@@ -193,14 +208,20 @@ export default function PredictiveMaintenance() {
       isMounted = false;
       supabase.removeChannel(channel);
     };
-  }, []); // Mount-only — never re-runs on navigation or refresh
+  }, [authLoading, user?.id]);
 
   const refetchAnalyses = async () => {
+    if (!user?.id) {
+      setAnalyses([]);
+      return;
+    }
     setAnalysesLoading(true);
     try {
       const { data } = await supabase
         .from('analyses')
         .select('*')
+        .eq('user_id', user.id)
+        .neq('status', 'rejected')
         .order('created_at', { ascending: false })
         .limit(50);
 
@@ -317,16 +338,21 @@ export default function PredictiveMaintenance() {
   };
 
   const handleClearHistory = async () => {
+    if (!user?.id) {
+      toast.error('Sign in to manage diagnostic history.');
+      return;
+    }
     const confirmed = window.confirm(
       'This will permanently delete ALL diagnostic records. This cannot be undone. Continue?'
     );
     if (!confirmed) return;
 
     try {
-      // Delete ALL rows — no vehicle_id filter since old records may have any/no vehicle_id
+      // RLS enforces this ownership boundary server-side as well.
       const { error } = await supabase
         .from('analyses')
         .delete()
+        .eq('user_id', user.id)
         .gte('created_at', '2000-01-01');
 
       if (error) throw error;
@@ -457,7 +483,6 @@ export default function PredictiveMaintenance() {
                   <AudioRecorder
                     vehicleId={selectedVehicle?.id || 'guest-vehicle'}
                     onRecordingComplete={handleRecordingComplete}
-                    onRegisterControls={(c) => { recorderControlsRef.current = c; }}
                     onRecordingStart={handleRecordingStart}
                     onAnalyserReady={handleAnalyserReady}
                     language={language}

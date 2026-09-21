@@ -10,7 +10,7 @@ let isModelLoading = false;
 let modelLoadPromise = null;
 let faultReferences = [];   // augmented fault embeddings from the static artifact
 let anchorReferences = [];  // healthy + interferer anchor embeddings
-let isReferencesLoading = false;
+let referencesPromise = null;
 
 // Cosine similarity threshold (0.0–1.0) for a window to be eligible.
 // 0.45: the measured optimum. Grid search over (threshold × margin × session
@@ -122,16 +122,14 @@ async function loadYamnetModel() {
     isModelLoading = true;
     try {
       Logger.info('Loading YAMNet Embedding Model from TF Hub...');
-      yamnetModel = await tf.loadGraphModel(YAMNET_MODEL_URL, { fromTFHub: true });
-      
-      // Warm up the model
-      const dummyInput = tf.zeros([16000]); // 1 second of 16kHz
-      const [scores, embeddings, spectrogram] = yamnetModel.predict(dummyInput);
-      
-      scores.dispose();
-      embeddings.dispose();
-      spectrogram.dispose();
-      dummyInput.dispose();
+      const model = await tf.loadGraphModel(YAMNET_MODEL_URL, { fromTFHub: true });
+      try {
+        tf.tidy(() => { model.predict(tf.zeros([16000])); });
+      } catch (error) {
+        model.dispose();
+        throw error;
+      }
+      yamnetModel = model;
       
       Logger.info('✅ YAMNet Model Loaded & Warmed Up');
       isModelLoading = false;
@@ -194,9 +192,10 @@ export async function getAudioAnalysis(pcmData) {
  * (eligible for fingerprint matching) or an interferer (speech/music/TV/etc).
  */
 export function evaluateAudioDomain(meanScores) {
-  if (!meanScores || meanScores.length !== YAMNET_CLASSES.length) {
-    // Fail open only for malformed input — matching still requires the 0.75 gate
-    return { accepted: true, top1: 'unknown', vehicleScore: 0, interfererScore: 0 };
+  if (!meanScores || meanScores.length !== YAMNET_CLASSES.length ||
+      !meanScores.every(value => Number.isFinite(value) && value >= 0 && value <= 1) ||
+      !meanScores.some(value => value > 0)) {
+    return { accepted: false, top1: 'invalid_scores', vehicleScore: 0, interfererScore: 0 };
   }
   let top1Idx = 0, vehicleScore = 0, interfererScore = 0;
   for (let i = 0; i < meanScores.length; i++) {
@@ -234,28 +233,16 @@ export function evaluateAudioDomain(meanScores) {
  * so both loads are independent and run in parallel.
  */
 export async function initializeEmbeddingEngine() {
-  const refsNeeded = faultReferences.length === 0 && !isReferencesLoading;
-  if (refsNeeded) isReferencesLoading = true;
-
-  const [, refSet] = await Promise.all([
-    loadYamnetModel(),
-    refsNeeded
-      ? loadReferenceSet().catch(err => {
-          Logger.error('Failed to load reference set:', err);
-          return null;
-        })
-      : Promise.resolve(null)
-  ]);
-
-  if (refsNeeded) {
-    if (refSet) {
+  if (!referencesPromise) {
+    referencesPromise = loadReferenceSet().then(refSet => {
       faultReferences = refSet.faults;
       anchorReferences = refSet.anchors;
-      Logger.info(`✅ Reference set ready: ${faultReferences.length} fault embeddings, ${anchorReferences.length} anchors`);
-    }
-    isReferencesLoading = false;
+    }).catch(err => {
+      referencesPromise = null;
+      Logger.error('Failed to load reference set:', err);
+    });
   }
-
+  await Promise.all([loadYamnetModel(), referencesPromise]);
   return yamnetModel;
 }
 
@@ -280,7 +267,7 @@ export function calculateCosineSimilarity(emb1, emb2) {
 }
 
 export function isEngineReady() {
-  return yamnetModel !== null && faultReferences.length > 0;
+  return yamnetModel !== null && faultReferences.length > 0 && anchorReferences.length > 0;
 }
 
 /**
@@ -311,16 +298,20 @@ function marginToConfidence(margin) {
  *        from fault recordings.
  */
 export function findBestMatch(liveEmbedding, meanScores = null) {
-  if (!liveEmbedding || faultReferences.length === 0) {
+  if (faultReferences.length === 0 || anchorReferences.length === 0) {
     Logger.warn(`[YAMNet] findBestMatch called with ${faultReferences.length} references`);
     // 'rejected_' prefix: these windows must count as rejections so the session
     // ABORTS ("unable to analyze") instead of publishing a fake-HEALTHY report
     // when the reference artifact failed to load.
     return { status: 'normal', confidence: 0, reason: 'rejected_no_references' };
   }
+  if (!liveEmbedding || liveEmbedding.length !== 1024 ||
+      !liveEmbedding.every(Number.isFinite) || !liveEmbedding.some(value => value !== 0)) {
+    return { status: 'normal', confidence: 0, reason: 'rejected_invalid_embedding' };
+  }
 
   // ── Stage 1: acoustic domain gate — is this vehicle audio at all? ──
-  if (meanScores) {
+  {
     const domain = evaluateAudioDomain(meanScores);
     if (!domain.accepted) {
       Logger.info(`[YAMNet] Domain gate REJECT: top1=${domain.top1} vehicle=${domain.vehicleScore.toFixed(2)} interferer=${domain.interfererScore.toFixed(2)}`);
@@ -336,13 +327,22 @@ export function findBestMatch(liveEmbedding, meanScores = null) {
   // ── Stage 2: discriminative match — closer to a fault than to healthy? ──
   let bestScore = -1;
   let bestMatch = null;
+  const familyScores = new Map();
   for (const ref of faultReferences) {
     const score = calculateCosineSimilarity(liveEmbedding, ref.emb);
+    const family = ref.fault_type || ref.label;
+    familyScores.set(family, Math.max(familyScores.get(family) ?? -1, score));
     if (score > bestScore) {
       bestScore = score;
       bestMatch = ref;
     }
   }
+  const bestFamily = bestMatch.fault_type || bestMatch.label;
+  let runnerUpScore = -1;
+  for (const [family, score] of familyScores) {
+    if (family !== bestFamily) runnerUpScore = Math.max(runnerUpScore, score);
+  }
+  const familyMargin = bestScore - runnerUpScore;
   let bestAnchor = 0;
   for (const anchor of anchorReferences) {
     const score = calculateCosineSimilarity(liveEmbedding, anchor.emb);
@@ -376,6 +376,7 @@ export function findBestMatch(liveEmbedding, meanScores = null) {
       nearLabel: margin >= NEAR_ANCHOR_MARGIN ? bestMatch.label : null,
       nearMargin: margin >= NEAR_ANCHOR_MARGIN ? margin : 0,
       nearSourceFile: margin >= NEAR_ANCHOR_MARGIN ? (bestMatch.source_file || null) : null,
+      familyMargin,
     };
   }
 
@@ -397,6 +398,7 @@ export function findBestMatch(liveEmbedding, meanScores = null) {
     bestFaultSimilarity: bestScore,
     bestAnchorSimilarity: bestAnchor,
     margin,
+    familyMargin,
     rms: 0 // Legacy field needed by UI
   };
 }

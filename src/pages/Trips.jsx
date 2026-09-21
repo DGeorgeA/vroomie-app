@@ -4,19 +4,31 @@ import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
 import AnalysisHistory from "@/components/predictive/AnalysisHistory";
 import AnalysisDetails from "@/components/predictive/AnalysisDetails";
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function Trips() {
+  const { user, loading: authLoading } = useAuth();
   const [analyses, setAnalyses] = useState([]);
   const [analysesLoading, setAnalysesLoading] = useState(true);
   const [selectedAnalysis, setSelectedAnalysis] = useState(null);
 
   useEffect(() => {
     let isMounted = true;
+
+    if (authLoading) return () => { isMounted = false; };
+    if (!user?.id) {
+      setAnalyses([]);
+      setAnalysesLoading(false);
+      return () => { isMounted = false; };
+    }
+
     const fetchHistory = async () => {
       try {
         const { data, error } = await supabase
           .from('analyses')
           .select('*')
+          .eq('user_id', user.id)
+          .neq('status', 'rejected')
           .order('created_at', { ascending: false })
           .limit(100);
 
@@ -34,10 +46,10 @@ export default function Trips() {
     fetchHistory();
 
     const channel = supabase
-      .channel('realtime:analyses:trips')
+      .channel(`realtime:analyses:trips:${user.id}`)
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'analyses' },
+        { event: 'INSERT', schema: 'public', table: 'analyses', filter: `user_id=eq.${user.id}` },
         (payload) => {
           if (isMounted) {
              const newRow = { ...payload.new, created_date: payload.new.created_at };
@@ -54,9 +66,13 @@ export default function Trips() {
       isMounted = false;
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [authLoading, user?.id]);
 
   const handleClearHistory = async () => {
+    if (!user?.id) {
+      toast.error('Sign in to manage diagnostic history.');
+      return;
+    }
     const confirmed = window.confirm(
       'This will permanently delete ALL diagnostic records. This cannot be undone. Continue?'
     );
@@ -66,6 +82,7 @@ export default function Trips() {
       const { error } = await supabase
         .from('analyses')
         .delete()
+        .eq('user_id', user.id)
         .gte('created_at', '2000-01-01');
 
       if (error) throw error;

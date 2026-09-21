@@ -81,9 +81,9 @@ export default function AnalysisDetails({ analysis, onClose }) {
               <div className="flex items-center gap-3">
                 <TrendingUp className="w-8 h-8 text-blue-400" />
                 <div>
-                  <p className="text-sm text-gray-400">Confidence Score</p>
+                  <p className="text-sm text-gray-400">{analysis.anomalies_detected?.some(a => a.isPossibleOnly) ? 'Possible Trace' : 'Match Strength'}</p>
                   <p className="text-lg font-bold text-white">
-                    {analysis.confidence_score?.toFixed(1)}%
+                    {analysis.anomalies_detected?.some(a => a.isPossibleOnly) ? 'Check required' : `${analysis.confidence_score?.toFixed(1) ?? '0'}%`}
                   </p>
                 </div>
               </div>

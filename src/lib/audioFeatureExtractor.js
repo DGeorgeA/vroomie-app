@@ -5,6 +5,7 @@ import { loadNormalityModel, scoreNormality, isNormalityReady } from './normalit
 
 // ─── Module-level state ───────────────────────────────────
 let isExtracting        = false;
+let extractionGeneration = 0;
 let audioContext        = null;
 let mediaStreamSource   = null;
 let mediaStream         = null;
@@ -113,6 +114,7 @@ export async function startExtraction(callback, mode = 'basic') {
   }
 
   isExtracting        = true;
+  const generation = ++extractionGeneration;
   onFeaturesCallback  = callback;
   activeDetectionMode = mode === 'ml' ? 'ml' : 'basic';
   constellationFired  = false;
@@ -126,6 +128,7 @@ export async function startExtraction(callback, mode = 'basic') {
   try {
     // Eagerly load YAMNet
     await initializeEmbeddingEngine();
+    if (!isExtracting || generation !== extractionGeneration) return;
 
     // ── PATH A is exclusive to BASIC ──────────────────────────────────────
     // Basic = Path A (fingerprint) + Path B (embedding), exactly as measured.
@@ -137,7 +140,7 @@ export async function startExtraction(callback, mode = 'basic') {
       // the session simply runs on the embedding pipeline alone.
       loadConstellationIndex()
         .then(ok => {
-          if (ok && isExtracting) {
+          if (ok && isExtracting && generation === extractionGeneration) {
             rollingMatcher = createRollingMatcher();
             Logger.info('[Constellation] fingerprint index ready — fast path armed (Basic)');
           } else if (!ok) {
@@ -160,9 +163,14 @@ export async function startExtraction(callback, mode = 'basic') {
         .catch(() => { /* fail safe: Path C stays disabled */ });
     }
 
-    mediaStream = await navigator.mediaDevices.getUserMedia({
+    const requestedStream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
     });
+    if (!isExtracting || generation !== extractionGeneration) {
+      requestedStream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    mediaStream = requestedStream;
 
     try {
       const track = mediaStream.getAudioTracks()[0];
@@ -186,23 +194,25 @@ export async function startExtraction(callback, mode = 'basic') {
     // class (silence / NotSupportedError when context rate != hardware rate);
     // native-rate capture behaves identically on every platform.
     audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioContext.state === 'suspended') await audioContext.resume();
+    if (!isExtracting || generation !== extractionGeneration) return;
     const sr = audioContext.sampleRate;
     Logger.info(`✅ AudioContext sampleRate=${sr} (resampling to ${TARGET_SR} in software)`);
 
     mediaStreamSource = audioContext.createMediaStreamSource(mediaStream);
 
     // ScriptProcessor capture — processes 1-second windows for YAMNet classification
-    useScriptProcessorMainThreadCapture(sr);
+    useScriptProcessorMainThreadCapture(sr, generation);
 
     Logger.info(`🎙️ Recording started (SR=${sr})`);
   } catch (error) {
     Logger.error('Failed to start extraction:', error);
-    isExtracting = false;
+    if (generation === extractionGeneration) stopExtraction();
     throw error;
   }
 }
 
-function useScriptProcessorMainThreadCapture(sr) {
+function useScriptProcessorMainThreadCapture(sr, generation) {
   const windowSamples  = sr * 1; // 1-second window (16000 samples at 16kHz)
   const ring       = new Float32Array(windowSamples);
   let writeHead    = 0;
@@ -214,7 +224,7 @@ function useScriptProcessorMainThreadCapture(sr) {
   scriptProcessor = audioContext.createScriptProcessor(SCRIPT_BUFFER_SIZE, 1, 1);
   
   scriptProcessor.onaudioprocess = async (e) => {
-    if (!isExtracting) return;
+    if (!isExtracting || generation !== extractionGeneration) return;
 
     const input = e.inputBuffer;
     const numCh = input.numberOfChannels;
@@ -352,7 +362,9 @@ function useScriptProcessorMainThreadCapture(sr) {
         const pcm16k = pcm16kRaw;
         const normalized = rmsNormalize(pcm16k, 0.05);
         const analysis = await getAudioAnalysis(normalized);
+        if (!isExtracting || generation !== extractionGeneration) return;
         if (!analysis) {
+          onFeaturesCallback?.({ _workerResult: { status: 'normal', reason: 'rejected_engine_unavailable' }, capturedAt: now, rms });
           isProcessing = false;
           return;
         }
@@ -386,11 +398,15 @@ function useScriptProcessorMainThreadCapture(sr) {
             _workerResult: matchResult,
             detectionMode: activeDetectionMode,
             normality,
+            capturedAt: now,
             rms: rms
           });
         }
       } catch (err) {
         Logger.error('Classification error:', err);
+        if (isExtracting && generation === extractionGeneration) {
+          onFeaturesCallback?.({ _workerResult: { status: 'normal', reason: 'rejected_engine_error' }, capturedAt: now, rms });
+        }
       } finally {
         isProcessing = false;
       }
@@ -418,6 +434,7 @@ function useScriptProcessorMainThreadCapture(sr) {
 }
 
 export function stopExtraction() {
+  extractionGeneration++;
   isExtracting = false;
   rollingMatcher = null;
   constellationFired = false;

@@ -15,6 +15,8 @@ import { supabase } from "@/lib/supabase";
 import { useSettingsStore } from "@/store/settingsStore";
 import { useAiAccess } from "@/hooks/useAiAccess";
 import { describeAiAccess } from "@/services/aiAccessService";
+import { createTraceTracker, traceStatement, hasUsableSessionEvidence } from "@/lib/traceDetection";
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function AudioRecorder({
   onRecordingComplete,
@@ -28,9 +30,15 @@ export default function AudioRecorder({
   // UI and session logic are identical regardless of who initiates it.
   onRegisterControls = null
 }) {
+  const { user } = useAuth();
   const [isRecording, setIsRecording] = useState(false);
   // Ref mirrors isRecording so callbacks (timers, async) never capture stale state
   const isRecordingRef = useRef(false);
+  const finalizingRef = useRef(false);
+  const [isFinalizing, setIsFinalizing] = useState(false);
+  const sessionGenerationRef = useRef(0);
+  const frozenOutcomeRef = useRef(null);
+  const traceTrackerRef = useRef(createTraceTracker());
   const [audioContext, setAudioContext] = useState(null);
   const [analyser, setAnalyser] = useState(null);
   const [recordingTime, setRecordingTime] = useState(0);
@@ -160,7 +168,7 @@ export default function AudioRecorder({
   // ─── Detection Mode Toggle Handler ──────────────────────
   const handleModeSwitch = (mode) => {
     try {
-      if (isRecording) {
+      if (isRecording || finalizingRef.current) {
         toast.warning("Cannot switch while recording. Stop first.");
         return;
       }
@@ -215,7 +223,7 @@ export default function AudioRecorder({
         possibility,
         sourceFile:       e.sourceFile,
         // Noise-discounted possibility statement (product requirement):
-        statement:        `There is a ${possibility}% possibility that there could be a possible ${readable}${e.sourceFile ? ` (${e.sourceFile})` : ''}`,
+        statement:        `Audio is consistent with ${readable}. Please have a mechanic verify this indication.`,
         finalDecision:    'ANOMALY DETECTED',
       };
     };
@@ -243,7 +251,7 @@ export default function AudioRecorder({
         matchMethod:      'acoustic_fingerprint',
         fingerprintScore: fpHit.score,
         listenSeconds:    fpHit.listenSeconds,
-        statement:        `There is a ${possibility}% possibility that there could be a possible ${readable}${fpHit.sourceFile ? ` (${fpHit.sourceFile})` : ''}`,
+        statement:        `Audio matched a reference recording for ${readable}. Please have a mechanic verify the cause.`,
         finalDecision:    'ANOMALY DETECTED',
       });
     }
@@ -311,14 +319,29 @@ export default function AudioRecorder({
             sourceFile:       ne.sourceFile,
             matchMethod:      'near_match',
             isPossibleOnly:   true,
-            statement:        `There is a ${possibility}% possibility that there could be a possible ${readable}${ne.sourceFile ? ` (${ne.sourceFile})` : ''} — this is a low-confidence indication and requires verification by a qualified workshop`,
+            statement:        traceStatement(readable),
             finalDecision:    'POSSIBLE — VERIFICATION REQUIRED',
           });
         }
       }
     }
+    if (confirmed.length === 0 && accepted >= SESSION_MIN_ACCEPTED) {
+      const trace = traceTrackerRef.current.getTrace();
+      if (trace) {
+        const readable = buildReadableLabel(trace.label);
+        confirmed.push({
+          type: readable, rawLabel: trace.label, faultType: trace.faultType,
+          severity: 'medium', status: 'anomaly', isPossibleOnly: true,
+          signalSimilarity: 0, possibility: null, sourceFile: trace.sourceFile,
+          matchMethod: 'intermittent_trace', evidence: trace,
+          statement: traceStatement(readable), finalDecision: 'POSSIBLE TRACE - CHECK REQUIRED',
+        });
+      }
+    }
     const totalWindows = accepted + rejections;
     const isMostlyRejected = totalWindows > 0 && rejections / totalWindows > 0.5;
+    const insufficientEvidence = !hasUsableSessionEvidence({ accepted, rejections,
+      hasFingerprint: Boolean(fpHit), referenceFailure: sessionNoRefsRef.current });
     // Confidence: anomaly sessions -> mean calibrated margin-confidence of the
     // confirmed fault(s); healthy sessions -> window agreement rate. Never a
     // hard-coded default.
@@ -327,10 +350,11 @@ export default function AudioRecorder({
       : accepted > 0
         ? (sessionCleanWindowsRef.current / accepted) * 100
         : 0;
-    return { confirmed, accepted, rejections, isMostlyRejected, avgConfidence };
+    return { confirmed: insufficientEvidence ? [] : confirmed, accepted, rejections, isMostlyRejected, avgConfidence, insufficientEvidence };
   };
 
   const startRecording = () => {
+    if (isRecordingRef.current || finalizingRef.current || isAnalyzing) return;
     // MANDATORY debug log — confirms button is wired and responding instantly
     console.log("[Vroomie] Start Recording triggered");
     try {
@@ -353,6 +377,9 @@ export default function AudioRecorder({
       // User sees immediate feedback before mic even initialises.
       // ══════════════════════════════════════════════════════════════
       sessionCandidatesRef.current = new Map();
+      const generation = ++sessionGenerationRef.current;
+      frozenOutcomeRef.current = null;
+      traceTrackerRef.current = createTraceTracker();
       sessionCandidateWindowsRef.current = 0;
       sessionCleanWindowsRef.current = 0;
       sessionRejectionsRef.current = 0;
@@ -411,7 +438,8 @@ export default function AudioRecorder({
       }
 
       // Execute immediately to preserve user gesture token for AudioContext
-      _startExtractionAsync(activeMode).catch(error => {
+      _startExtractionAsync(activeMode, generation).catch(error => {
+        if (generation !== sessionGenerationRef.current || !isRecordingRef.current) return;
         // Revert all UI state if async setup failed
         console.error("🚨 Error in startRecording:", error);
         stopMotionCapture();
@@ -445,13 +473,15 @@ export default function AudioRecorder({
     }
   };
 
-  const _startExtractionAsync = async (activeMode) => {
+  const _startExtractionAsync = async (activeMode, generation) => {
       // ══════════════════════════════════════════════════════════════
       // STEP 2 — ASYNC: Initialise audio processing in background
       // UI already shows "recording". Mic permission happens here.
       // ══════════════════════════════════════════════════════════════
       await startExtraction((features) => {
+        if (!isRecordingRef.current || generation !== sessionGenerationRef.current) return;
         const workerResult = features._workerResult || {};
+        traceTrackerRef.current.observe(workerResult, features.capturedAt ?? performance.now());
         // Path C shadow collection — never gates, never suppresses.
         if (features.normality) sessionNormalityRef.current.push(features.normality);
         const status     = workerResult.status     || 'normal';
@@ -511,7 +541,7 @@ export default function AudioRecorder({
           // v10.1: additionally tally NEAR-band windows. This does NOT change
           // the window's clean classification or any existing count — it only
           // enables the low-confidence "possible" verdict below.
-          if (workerResult.nearFaultType) {
+          if (workerResult.nearFaultType && workerResult.familyMargin >= 0.02) {
             const nk = workerResult.nearFaultType;
             const ne = sessionNearRef.current.get(nk) || {
               hits: 0, marginSum: 0, sourceFile: null, bestMargin: 0,
@@ -572,6 +602,7 @@ export default function AudioRecorder({
         }
 
       }, activeMode);
+      if (!isRecordingRef.current || generation !== sessionGenerationRef.current) return;
 
       // ══════════════════════════════════════════════════════════════
       // STEP 3 — Wire up waveform analyser + MediaRecorder
@@ -600,24 +631,25 @@ export default function AudioRecorder({
       // MediaRecorder for audio blob upload
       const mediaRecorder = new MediaRecorder(stream);
       mediaRecorderRef.current = mediaRecorder;
-      chunksRef.current = [];
+      const chunks = [];
+      chunksRef.current = chunks;
 
       mediaRecorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
+        if (e.data.size > 0) chunks.push(e.data);
       };
 
       mediaRecorder.onstop = async () => {
         try {
-          const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+          const blob = new Blob(chunks, { type: mediaRecorder.mimeType || chunks[0]?.type || 'audio/webm' });
           console.log(`[Vroomie] MediaRecorder.onstop fired. Blob size: ${blob.size} bytes, chunks: ${chunksRef.current.length}`);
-          // Wait 100ms to ensure the ScriptProcessor's last block finishes
-          await new Promise(resolve => setTimeout(resolve, 100));
-          await handleAudioUpload(blob);
+          await handleAudioUpload(blob, frozenOutcomeRef.current, activeMode);
         } catch (uploadErr) {
           console.error("Failed to upload audio:", uploadErr);
         } finally {
-          // Stream cleanup happens AFTER report generation, not before.
-          // stopExtraction() handles mic track stopping separately.
+          if (generation === sessionGenerationRef.current) {
+            finalizingRef.current = false;
+            setIsFinalizing(false);
+          }
         }
       };
 
@@ -637,6 +669,8 @@ export default function AudioRecorder({
       if (isRecordingRef.current) {
         // INSTANT UI UPDATE
         isRecordingRef.current = false;
+        finalizingRef.current = true;
+        setIsFinalizing(true);
         setIsRecording(false);
         
         if (timerRef.current) {
@@ -652,12 +686,14 @@ export default function AudioRecorder({
         // ── FIX: Synchronous TTS in onClick context ──
         // Modern browsers block speechSynthesis in async callbacks (like onstop/handleAudioUpload)
         // We trigger it here where the user interaction is still valid.
-        const { confirmed: realAnomalies, isMostlyRejected: isMostlySilence } = computeSessionOutcome();
+        const outcome = computeSessionOutcome();
+        frozenOutcomeRef.current = outcome;
+        const { confirmed: realAnomalies, insufficientEvidence } = outcome;
 
         if (isVoiceAlertsEnabled) {
           // A fingerprint identification means the audio WAS identified — never
           // announce "unable to detect" over a positive result.
-          if (!fingerprintHitRef.current && isMostlySilence) {
+          if (insufficientEvidence) {
             speakUnableToDetect(language);
           } else if (realAnomalies.length === 0) {
             speakScanResult([], language); // "No anomalies found"
@@ -666,46 +702,48 @@ export default function AudioRecorder({
           }
         }
 
-        // DEFER HEAVY CLEANUP — ORDER MATTERS:
-        // 1. Stop MediaRecorder FIRST so onstop fires and handleAudioUpload runs
-        // 2. Close waveform AudioContext
-        // 3. Stop extraction (kills mic stream) LAST — stream must be alive for MediaRecorder
-        setTimeout(() => {
-          if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
-            // MediaRecorder.stop() triggers onstop asynchronously.
-            // We must NOT kill the stream until onstop/handleAudioUpload completes.
-            const recorder = mediaRecorderRef.current;
-            const origOnStop = recorder.onstop;
-            recorder.onstop = async (evt) => {
-              // Run the original onstop handler (builds blob → uploads → inserts report)
-              if (origOnStop) await origOnStop.call(recorder, evt);
-              // NOW it's safe to tear down everything
-              if (nativeAudioCtxRef.current) {
-                nativeAudioCtxRef.current.close().catch(console.error);
-                nativeAudioCtxRef.current = null;
-              }
-              stopExtraction(); // releases mic stream + 16kHz AudioContext
-            };
-            recorder.stop();
-          } else {
-            // No active MediaRecorder — just clean up directly
-            if (nativeAudioCtxRef.current) {
-              nativeAudioCtxRef.current.close().catch(console.error);
-              nativeAudioCtxRef.current = null;
-            }
-            stopExtraction();
-          }
-        }, 0);
+        const recorder = mediaRecorderRef.current;
+        if (recorder && recorder.state !== 'inactive') {
+          recorder.stop();
+        } else {
+          finalizingRef.current = false;
+          setIsFinalizing(false);
+          if (onRecordingComplete) onRecordingComplete(null);
+        }
+        if (nativeAudioCtxRef.current) {
+          nativeAudioCtxRef.current.close().catch(console.error);
+          nativeAudioCtxRef.current = null;
+        }
+        // Capture ends before speech or upload can become new diagnostic input.
+        stopExtraction();
       }
     } catch (error) {
       console.error("Error stopping recording:", error);
       toast.error("Failed to stop recording cleanly");
       stopMotionCapture();
       isRecordingRef.current = false;
+      finalizingRef.current = false;
+      setIsFinalizing(false);
       setIsRecording(false);
       setTimeout(() => stopExtraction(), 0);
     }
-  }, []); // no deps — reads from isRecordingRef instead of stale isRecording
+  }, [isVoiceAlertsEnabled, language, onRecordingComplete]);
+
+  useEffect(() => () => {
+    sessionGenerationRef.current++;
+    isRecordingRef.current = false;
+    clearInterval(timerRef.current);
+    clearTimeout(debugDebounceRef.current);
+    const recorder = mediaRecorderRef.current;
+    if (recorder) {
+      recorder.onstop = null;
+      recorder.ondataavailable = null;
+      if (recorder.state !== 'inactive') recorder.stop();
+    }
+    nativeAudioCtxRef.current?.close().catch(() => {});
+    stopMotionCapture();
+    stopExtraction();
+  }, []);
 
   // Expose the EXISTING start/stop to the parent (Ethanol "Check Now").
   // Registered every render so the callbacks are never stale; consumers hold
@@ -720,9 +758,8 @@ export default function AudioRecorder({
     }
   });
 
-  const handleAudioUpload = async (blob) => {
+  const handleAudioUpload = async (blob, outcome, activeMode) => {
     try {
-      const activeMode = getDetectionMode();
       // ── Session decision: fraction rule + rejection gate ──
       // If the system rejected most windows (silence / non-vehicle audio) we
       // abort the report. Otherwise, no confirmed fault means a HEALTHY vehicle.
@@ -731,8 +768,9 @@ export default function AudioRecorder({
         rejections,
         accepted,
         isMostlyRejected: isMostlySilence,
-        avgConfidence
-      } = computeSessionOutcome();
+        avgConfidence,
+        insufficientEvidence
+      } = outcome || computeSessionOutcome();
 
       // ── Abort telemetry: persist EVERY aborted session as a status:'rejected'
       // row (hidden from history UIs, which filter this status out). Field
@@ -746,6 +784,7 @@ export default function AudioRecorder({
             .sort((a, b) => b[1] - a[1]).slice(0, 5)
             .map(([cls, n]) => `${cls} x${n}`);
           supabase.from('analyses').insert({
+            user_id: user?.id || null,
             vehicle_id: vehicleId || null,
             duration_seconds: recordingTimeRef.current,
             status: 'rejected',
@@ -821,6 +860,12 @@ export default function AudioRecorder({
         if (onRecordingComplete) onRecordingComplete(null);
         return;
       }
+      if (insufficientEvidence) {
+        toast.warning('Not enough usable audio. Record again near the running vehicle in a quieter location.');
+        persistAbortDiagnostics('insufficient_usable_audio');
+        if (onRecordingComplete) onRecordingComplete(null);
+        return;
+      }
 
       // ── Vehicle-motion annotation: when sensors demonstrably measured
       // stillness, anomalies still publish (bench replay of reference samples
@@ -872,6 +917,7 @@ export default function AudioRecorder({
 
       const dbPayload = {
         // created_at is server-generated — never set by client
+        user_id: user?.id || null,
         vehicle_id: vehicleId || null,
         audio_file_url: audioFileUrl,
         duration_seconds: recordingTimeRef.current,
@@ -879,16 +925,18 @@ export default function AudioRecorder({
         confidence_score: parseFloat(avgConfidence.toFixed(2)),
         anomalies_detected: realAnomalies,
         detection_mode: activeMode,
-        detection_source: activeMode === 'ml' ? 'YAMNet + DTW Fusion' : 'Signal Analysis',
+        detection_source: activeMode === 'ml' ? 'YAMNet embedding matching' : 'Acoustic fingerprint + YAMNet',
         ml_confidence: primaryAnomaly?.mlConfidence ?? null,
         signal_similarity: primaryAnomaly?.signalSimilarity ?? null,
         final_decision: primaryAnomaly?.finalDecision ?? 'NO ANOMALY',
         analysis_result: {
           overall_health: overallHealth,
+          interpretation: realAnomalies.some(a => a.isPossibleOnly) ? 'Verification required; not a diagnosis' : 'Audio screening; not a diagnosis',
+          confidence_kind: 'match_strength_not_probability',
           confidence_score: avgConfidence,
           detected_patterns: realAnomalies.length > 0
             ? realAnomalies.map(a => a.type)
-            : ['smooth_idle', 'consistent_rpm'],
+            : [],
           // Vehicle-vibration telemetry — supportability for field reports
           motion: motionResultRef.current
             ? {
@@ -1074,12 +1122,12 @@ export default function AudioRecorder({
               size="lg"
               icon={Mic}
               onClick={startRecording}
-              disabled={isAnalyzing}
+              disabled={isAnalyzing || isFinalizing}
               // touch-action: manipulation prevents 300ms mobile tap delay
               style={{ touchAction: 'manipulation', minHeight: '44px' }}
               id="btn-start-recording"
             >
-              Start Recording
+              {isFinalizing ? 'Finalizing...' : 'Start Recording'}
             </GlassButton>
           ) : (
             <GlassButton

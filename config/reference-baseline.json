@@ -1,0 +1,451 @@
+{
+  "schemaVersion": 1,
+  "provenance": "Existing shipped references pinned for change detection; not a new claim of mechanic verification.",
+  "capturedAt": "2026-09-20T16:30:16.979Z",
+  "publicConnection": {
+    "url": "https://bdldmkhcdtlqxaopxlam.supabase.co",
+    "anonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJkbGRta2hjZHRscXhhb3B4bGFtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM4NDMwNDYsImV4cCI6MjA3OTQxOTA0Nn0.v3lbUrwF6ZDPn-z8NYE01h7Fs1cTa1TAxQlTAsY3xbU"
+  },
+  "entries": [
+    {
+      "storagePath": "alternator_bearing_fault_critical.wav",
+      "origin": "storage",
+      "sha256": "f5c87b483b65f1704d8878d1b8239fe0c09e9dd2817b28b3926d34e2db971bb9",
+      "label": "alternator bearing fault critical",
+      "fault_type": "alternator_bearing_fault",
+      "severity": "critical"
+    },
+    {
+      "storagePath": "BearingAlternator.wav",
+      "origin": "storage",
+      "sha256": "0c20c61ff986c87776d9decad3e5ed3d8998bc353800d9f35c5aa6b2016f62b0",
+      "label": "BearingAlternator",
+      "fault_type": "alternator_bearing_fault",
+      "severity": "high"
+    },
+    {
+      "storagePath": "alternator_bearing_noise_2.wav",
+      "origin": "local",
+      "sha256": "80f00cf629285dd2a06e11289aeae1dcc2260877bc3116bc1d206148b907bf90",
+      "label": "alternator bearing noise",
+      "fault_type": "alternator_bearing_fault",
+      "severity": "high"
+    },
+    {
+      "storagePath": "intake_leak_low.wav",
+      "origin": "storage",
+      "sha256": "1b46afda27fe1a5180b589cd466450a977e72588546b076db0e25fe8a9ac9154",
+      "label": "intake leak low",
+      "fault_type": "intake_leak",
+      "severity": "low"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_10.wav",
+      "origin": "storage",
+      "sha256": "511357a5b25d581230126648ae65918e6bba18b056b6e6d19cf80c140396d38d",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_12.wav",
+      "origin": "storage",
+      "sha256": "daee683340a2bc483632c4bc683e3d6308bd753de05c35e8c7339c528dcd291c",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_14.wav",
+      "origin": "storage",
+      "sha256": "c0da6ee37c630633855f746a28711c10897a709b43bdb07f84d993dbdc8953ae",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_16.wav",
+      "origin": "storage",
+      "sha256": "cb4d78db98b9cfe5f0895e9e88226c24ae7054b16ca8c13bd2b53954816fbe25",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_18.wav",
+      "origin": "storage",
+      "sha256": "9030399b28087a44baf9fa1774498a56cf37a61ce1aa70ffdc3221abc8e8a44e",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_2.wav",
+      "origin": "storage",
+      "sha256": "b066e3bc603c7f7215a02794a6f31a147387e85b511452e6d970b6cdebce750e",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_20.wav",
+      "origin": "storage",
+      "sha256": "fcb8ed4019c45077301e2a89332fbefc52c9b6b880d37c3a55a64fbb7e9ead80",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_22.wav",
+      "origin": "storage",
+      "sha256": "c78ffb2177712fa92be2a1c45233003b0435aae0918691a213b948396ef10098",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_24.wav",
+      "origin": "storage",
+      "sha256": "5f97ee4809977cce2ee6746d63197a67bd6848bf33ea26a8f594e8a50e6c4a1a",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_26.wav",
+      "origin": "storage",
+      "sha256": "77780f614d483c86a90c28fee1965a52d5205c6f29890b0d3bd7ec1555f7b147",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_28.wav",
+      "origin": "storage",
+      "sha256": "633e0df64ec0a6af35e1d3d6a15240e3e12866ca1b47f5a849154d0bbd3595f1",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_30.wav",
+      "origin": "storage",
+      "sha256": "506a52eedb5f84b232a8c9036dbf8609f1ad6ba008c6f166f224253100657d14",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_32.wav",
+      "origin": "storage",
+      "sha256": "aa477bcaa798aa7d4082e09bf8025fc8e15d6bd815c9055798161167fbe9002f",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_34.wav",
+      "origin": "storage",
+      "sha256": "3c7f0453399645f12d7e80be01d6c5e0256d7ad18dd76e8099896c29f5cf7393",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_36.wav",
+      "origin": "storage",
+      "sha256": "87456ddb0a9180b1fe605c62ea52c35c82cfb9c80693617797d44c738cc00eef",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_38.wav",
+      "origin": "storage",
+      "sha256": "205449dcc74412037268d642d0e5fcf77cfad0fe6fe742e2557d2eae09300655",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_4.wav",
+      "origin": "storage",
+      "sha256": "bc05514dd1fde96dace6be1dee221c58b0e13370d7a7dc081cfa1f5147d01762",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_40.wav",
+      "origin": "storage",
+      "sha256": "0c023afe4f5f184d484d64713577448e008997a4877b6179cb49d95229df2a98",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_42.wav",
+      "origin": "storage",
+      "sha256": "b4361a4ccaeb0be8d7f971e6068272f64b0e1e8a93e453ef75415cb67e8d0059",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_44.wav",
+      "origin": "storage",
+      "sha256": "4a3ef5c84dbe574fabf21c60b7334494f783f9cd55166de4b05009a6e13f5f51",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_46.wav",
+      "origin": "storage",
+      "sha256": "8c01e146c10a6f3afe52a8badc124d5772a7592e13a627d83b2708d98ff1c3ed",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_48.wav",
+      "origin": "storage",
+      "sha256": "0e7b6e20e3cdbe0eafbb7da0db2a0ba81c6563f1c24c6e08c281e0d3b3160331",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_50.wav",
+      "origin": "storage",
+      "sha256": "b508f08a0b69a222ce59e4467cf8a462d7d696fd2d1986266ce98a00b01779bf",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_52.wav",
+      "origin": "storage",
+      "sha256": "2adae9b769de2a08573f53b4eec8614cc6847a5800aec81a945bc3bf9f2eab9a",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_54.wav",
+      "origin": "storage",
+      "sha256": "928a87e41589b9d9295b895bb861e9ec3aaed65b99ec73ad8e84331fc36d80a3",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_56.wav",
+      "origin": "storage",
+      "sha256": "e8394a05d85239d06bd55a0d4a95647fdab630c46474274ff4b830ad9709d39a",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_58.wav",
+      "origin": "storage",
+      "sha256": "cd235ffc7ef317141c9a017c94eb266df2ef411fbf440862c8ae9b617322620f",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_6.wav",
+      "origin": "storage",
+      "sha256": "ab47de43d77ece8d4ec97cd8848abfcd34eae239e728dae6771c8c5bb3d29548",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_60.wav",
+      "origin": "storage",
+      "sha256": "190f5d1c7db33df0954bf1ad621b613c528ce278d6f7762708668f1073d2ad38",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_62.wav",
+      "origin": "storage",
+      "sha256": "411b856dde5de98a511bd6487ea3095b0416b94269a306a5f37b591d9c7a9d1c",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_64.wav",
+      "origin": "storage",
+      "sha256": "845ba053f6744e19a9718d770dd388e791ec1e411900329bff6e2b8b0632ffcd",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_66.wav",
+      "origin": "storage",
+      "sha256": "b34b884c75788ad80bc0d54f828a83f8da2da94bb10fd5ffbee15d0c6bca2299",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_68.wav",
+      "origin": "storage",
+      "sha256": "b21d2e83427aa8d13600f973628ea218d242aa764a1766546115dd9008391258",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_70.wav",
+      "origin": "storage",
+      "sha256": "4b52b70c6f28bd13c0ac9e04e958e8ce6f445249f393619020e6ba453d2b1eac",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_72.wav",
+      "origin": "storage",
+      "sha256": "eccc6a0e89ad3011b6cd251d0dce2d3de894d0bbf37afc561a458b4ceb0540b2",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_74.wav",
+      "origin": "storage",
+      "sha256": "e9801b19d5fa5a50a9d584ded970614c6f19a41170d16a987a7fd8b9eb9beabd",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_76.wav",
+      "origin": "storage",
+      "sha256": "ee54df3d8d6ac4806aa1bc9e28d5dcdeef16dd49ab81f80ee8d8eae4b577dd18",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_78.wav",
+      "origin": "storage",
+      "sha256": "b41eee6926bb9f57206f2249b9ecef47ac212e2b8f96fdc0a71531508c76f5aa",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_8.wav",
+      "origin": "storage",
+      "sha256": "c3b5d4b3da50d214e6e058c549c3a0c52b938ef1c2636de1046d3a693394c441",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_80.wav",
+      "origin": "storage",
+      "sha256": "2c2033f49549264808a9aca7375b61e0d4097ed71109d72a30be177ba22c77b4",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_82.wav",
+      "origin": "storage",
+      "sha256": "2cbf3f22d7d4f0081197cf4f10b14a1ac0e719a746fd8dab22f19d54859975e7",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_84.wav",
+      "origin": "storage",
+      "sha256": "2b6a9fe8d4474a2a4b3a6220ded1b33df99c47f40419ed7b0ea53b0e65cca6f7",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_86.wav",
+      "origin": "storage",
+      "sha256": "2b70bc17f1c94882426de2e3c060f0dc5e0a6e0cd9024452eed53b47c017faeb",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Issue_with_Power_steering_or_low_oil_or_serpentine_belt_88.wav",
+      "origin": "storage",
+      "sha256": "c7718c2e85479abc90f78599bdae1bccb1c230d41f9a95d9568bfa8365ea7ca0",
+      "label": "Issue with Power steering or low oil or serpentine belt",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "PowerSteeringPump.wav",
+      "origin": "storage",
+      "sha256": "3c057e7d1b766c22f7f054761c91e3fdbcf85f742119bc73938e3e25a39764b0",
+      "label": "PowerSteeringPump",
+      "fault_type": "power_steering",
+      "severity": "high"
+    },
+    {
+      "storagePath": "misfire_detected_medium.wav",
+      "origin": "storage",
+      "sha256": "447b9067acbef30e4247cf893768317e84f3001942f57f84c343af6035da9b66",
+      "label": "misfire detected medium",
+      "fault_type": "misfire_detected_medium",
+      "severity": "medium"
+    },
+    {
+      "storagePath": "MotorStarter.wav",
+      "origin": "storage",
+      "sha256": "bdf1dcbc582d379c7d8190b458345456cdd616921b6cf85024718b6860c3cf67",
+      "label": "MotorStarter",
+      "fault_type": "motor_starter",
+      "severity": "high"
+    },
+    {
+      "storagePath": "Piston.wav",
+      "origin": "storage",
+      "sha256": "d18cc0c6d0d82568fe7ca3caf4ec3bf42afc7488d8c240948b02ee5ac6f3d606",
+      "label": "Piston",
+      "fault_type": "piston_knock",
+      "severity": "high"
+    },
+    {
+      "storagePath": "RockerArmAndValve.wav",
+      "origin": "storage",
+      "sha256": "f98f8860d18677fa662d1776f4a6e9f008fe0942dc974f03fe4925a199204a42",
+      "label": "RockerArmAndValve",
+      "fault_type": "rocker_valve",
+      "severity": "high"
+    },
+    {
+      "storagePath": "SerpentineBelt.wav",
+      "origin": "storage",
+      "sha256": "6d4020550a1eb178da8fa1a7b3089024c083a73510e44b771dee7182f00a259e",
+      "label": "SerpentineBelt",
+      "fault_type": "serpentine_belt",
+      "severity": "high"
+    },
+    {
+      "storagePath": "timing_chain_rattle_high.wav",
+      "origin": "storage",
+      "sha256": "4d67632d35ba24226e250ece655316f701413a83da993e26f8a383290e1e0e73",
+      "label": "timing chain rattle high",
+      "fault_type": "timing_chain",
+      "severity": "high"
+    }
+  ]
+}

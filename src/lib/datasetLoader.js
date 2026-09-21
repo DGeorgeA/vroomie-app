@@ -23,9 +23,15 @@ let cachedSet = null;
 let loadPromise = null;
 
 function dequantize(q) {
+  if (!q || typeof q.b64 !== 'string' || !Number.isFinite(q.min) ||
+      !Number.isFinite(q.scale) || q.scale < 0) throw new Error('Invalid reference quantization');
   const bin = atob(q.b64);
+  if (bin.length !== 1024) throw new Error('Reference embedding must have 1024 dimensions');
   const emb = new Float32Array(bin.length);
   for (let i = 0; i < bin.length; i++) emb[i] = q.min + bin.charCodeAt(i) * q.scale;
+  if (!emb.every(Number.isFinite) || !emb.some(value => value !== 0)) {
+    throw new Error('Reference embedding is non-finite or empty');
+  }
   return emb;
 }
 
@@ -42,6 +48,14 @@ export async function loadReferenceSet() {
     const res = await fetch(ARTIFACT_URL);
     if (!res.ok) throw new Error(`Reference artifact fetch failed: HTTP ${res.status}`);
     const art = await res.json();
+    if (!Array.isArray(art.faults) || !art.faults.length ||
+        !Array.isArray(art.anchors) || !art.anchors.some(a => a.kind === 'healthy') ||
+        !art.anchors.some(a => a.kind === 'interferer')) {
+      throw new Error('Reference artifact requires faults, healthy anchors and interferer anchors');
+    }
+    if (art.faults.some(f => typeof f.label !== 'string' || !f.label.trim())) {
+      throw new Error('Reference fault label missing');
+    }
 
     const faults = art.faults.map(f => ({
       label: f.label,

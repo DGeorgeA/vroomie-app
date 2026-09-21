@@ -3,11 +3,11 @@
  *
  * Replaces in-browser fingerprint generation with a curated, augmented,
  * versioned static artifact. Run on a dev machine whenever the reference
- * dataset changes; commit the output.
+ * dataset changes; review the candidate output before promotion.
  *
- *   node scripts/build_reference_fingerprints.mjs
+ *   node scripts/build_reference_fingerprints.mjs --catalog mechanic-review.json
  *
- * Pipeline per bucket WAV:
+ * Pipeline per reviewed or pinned recording:
  *   1. QC — decodable, >= 1.0 s, RMS >= 0.01, NOT a synthetic tone
  *      (YAMNet dominant class in {Sine wave, Harmonic, Chirp tone, ...} => rejected).
  *   2. Preprocess — mono 16 kHz, RMS loudness normalization.
@@ -21,22 +21,34 @@
  *     (EVEN indices only — odd indices reserved for held-out evaluation)
  *   - interferer: TTS speech, synthetic music, broadband noise
  *
- * Output: public/fingerprints_v9.json — int8-quantized embeddings (base64),
- * ~1 KB per embedding. Decoded by src/lib/datasetLoader.js at runtime.
+ * Output: scratch/fingerprints_candidate.json by default. Promote to
+ * public/fingerprints_v9.json only after acoustic regression testing.
  */
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import * as tf from '@tensorflow/tfjs';
+import { validateCatalog, listReferenceObjects, selectReferences, fetchReferenceBytes,
+  normalizeMechanicAudio, verifyReferenceBytes } from './lib/referenceCatalog.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const SR = 16000, WIN = SR;
 const BUCKET = 'https://bdldmkhcdtlqxaopxlam.supabase.co/storage/v1/object/public/anomaly-patterns/';
-const LIST_URL = 'https://bdldmkhcdtlqxaopxlam.supabase.co/storage/v1/object/list/anomaly-patterns';
 const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJkbGRta2hjZHRscXhhb3B4bGFtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM4NDMwNDYsImV4cCI6MjA3OTQxOTA0Nn0.v3lbUrwF6ZDPn-z8NYE01h7Fs1cTa1TAxQlTAsY3xbU';
 const DATASET = path.resolve(ROOT, '..', 'audio_files', 'Kaggle_dataset', 'archive', 'car diagnostics dataset');
-const OUT = path.join(ROOT, 'public', 'fingerprints_v9.json');
+const option = name => {
+  const index = process.argv.indexOf(name);
+  if (index < 0) return null;
+  const value = process.argv[index + 1];
+  if (!value || value.startsWith('--')) throw new Error(`Missing value for ${name}`);
+  return value;
+};
+const OUT = path.resolve(ROOT, option('--output') || 'scratch/fingerprints_candidate.json');
+if (OUT === path.join(ROOT, 'public', 'fingerprints_v9.json')) throw new Error('Build to a candidate path; promote only after review and acoustic regression testing.');
+const catalogPath = option('--catalog');
+const approved = catalogPath ? validateCatalog(JSON.parse(fs.readFileSync(path.resolve(ROOT, catalogPath), 'utf8'))) : [];
+const baseline = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/reference-baseline.json'), 'utf8')).entries;
 
 const MAX_CHUNKS_NUMBERED = 1; // 44 near-duplicate files of one class — 1 chunk each
 const MAX_CHUNKS_SINGLE = 3;
@@ -265,23 +277,26 @@ function selectChunks(full, maxChunks) {
 }
 
 // ─── Build fault references ─────────────────────────────────────────
-const listRes = await fetch(LIST_URL, {
-  method: 'POST',
-  headers: { apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}`, 'Content-Type': 'application/json' },
-  body: JSON.stringify({ prefix: '', limit: 500 })
-});
-const allWavs = (await listRes.json()).map(o => o.name).filter(n => n.toLowerCase().endsWith('.wav'));
-const wavs = allWavs.filter(n => !EXCLUDED_REFERENCES.has(n));
-console.log(`[Factory] Bucket: ${allWavs.length} WAVs (${allWavs.length - wavs.length} explicitly excluded)`);
-for (const n of allWavs) if (EXCLUDED_REFERENCES.has(n)) console.log(`[Factory] EXCLUDED ${n} (see EXCLUDED_REFERENCES)`);
+const objects = await listReferenceObjects(new URL(BUCKET).origin, ANON_KEY);
+const allAudio = objects.map(o => o.name).filter(n => /\.(wav|mp3|m4a|aac|ogg|webm|flac)$/i.test(n));
+const { selected, pending } = selectReferences(objects, baseline, approved);
+for (const name of pending) console.warn(`[Factory] PENDING mechanic review: ${name}`);
+const selectedByName = new Map(selected.map(entry => [entry.storagePath, entry]));
+const sourcePaths = selected.map(entry => entry.storagePath).filter(name => !EXCLUDED_REFERENCES.has(name));
+console.log(`[Factory] Bucket: ${allAudio.length} audio files (${allAudio.length - sourcePaths.length} excluded or pending review)`);
+for (const n of allAudio) if (EXCLUDED_REFERENCES.has(n)) console.log(`[Factory] EXCLUDED ${n} (see EXCLUDED_REFERENCES)`);
 
 const faults = [];
 const qcLog = [];
 let seedCounter = 1;
-for (const name of wavs) {
+for (const name of sourcePaths) {
   try {
-    const buf = Buffer.from(await (await fetch(BUCKET + encodeURIComponent(name))).arrayBuffer());
+    const entry = selectedByName.get(name);
+    const original = await fetchReferenceBytes(BUCKET, entry);
+    const buf = normalizeMechanicAudio(original, name);
     const { pcm, sr } = decodeWav(buf);
+    if (!pcm.length || !pcm.every(Number.isFinite) || !Number.isFinite(sr) || sr < 8000 || sr > 192000) throw new Error('Invalid PCM recording');
+    if (entry.reviewed && (pcm.length / sr < 4 || pcm.length / sr > 60)) throw new Error('Mechanic samples must contain 4-60 seconds of audio');
     if (pcm.length / sr < 1.0) { qcLog.push(`REJECT ${name}: shorter than 1.0s`); continue; }
     const full = resampleTo(pcm, sr, SR);
     if (rmsOf(full) < 0.01) { qcLog.push(`REJECT ${name}: near-silent`); continue; }
@@ -293,8 +308,8 @@ for (const name of wavs) {
       if (SYNTH_CLASSES.has(cls)) { qcLog.push(`REJECT ${name}: synthetic tone (YAMNet: ${cls})`); continue; }
     }
     const numbered = /_\d+\.wav$/i.test(name);
-    const starts = selectChunks(full, numbered ? MAX_CHUNKS_NUMBERED : MAX_CHUNKS_SINGLE);
-    const meta = deriveMeta(name);
+    const starts = selectChunks(full, entry.reviewed ? MAX_CHUNKS_LOCAL : numbered ? MAX_CHUNKS_NUMBERED : MAX_CHUNKS_SINGLE);
+    const meta = { label: entry.label, fault_type: entry.fault_type, severity: entry.severity };
     for (const s of starts) {
       const base = rmsNormalize(full.slice(s, s + WIN));
       const variants = [
@@ -311,22 +326,29 @@ for (const name of wavs) {
         faults.push({ ...meta, source_file: name, variant: vname, q: quantize(embed(w)) });
       }
     }
-    qcLog.push(`OK     ${name}: ${starts.length} chunk(s) x 6 variants`);
+    qcLog.push(`OK     ${name}: ${starts.length} chunk(s) x 8 variants`);
   } catch (e) {
     qcLog.push(`REJECT ${name}: ${e.message}`);
+    throw new Error(`Reference build stopped without publishing: ${name}: ${e.message}`);
   }
 }
 
 // ─── Local curated references (repo: reference_audio/) ─────────────
-// Real-world fault recordings that can't be uploaded to the bucket with the
-// anon key (RLS). Same QC + augmentation as bucket files; label derives from
-// the file name. Move them into the bucket via the dashboard when convenient —
-// dual presence is harmless (near-identical embeddings).
+// Real-world fault recordings that are pinned in the baseline but are not in
+// Supabase Storage yet. Same QC + augmentation as bucket files; metadata comes
+// from the pinned baseline, never from filename guessing.
 const LOCAL_REF_DIR = path.join(ROOT, 'reference_audio');
+const baselineLocal = baseline.filter(entry => entry.origin === 'local');
+const localSourcesIncluded = new Set();
+if (baselineLocal.length && !fs.existsSync(LOCAL_REF_DIR)) throw new Error('Pinned local reference folder is missing; candidate artifact not published');
 if (fs.existsSync(LOCAL_REF_DIR)) {
   for (const name of fs.readdirSync(LOCAL_REF_DIR).filter(f => f.toLowerCase().endsWith('.wav'))) {
+    const entry = baseline.find(ref => ref.storagePath === name);
     try {
-      const { pcm, sr } = decodeWav(fs.readFileSync(path.join(LOCAL_REF_DIR, name)));
+      if (!entry) { qcLog.push(`PENDING local/${name}: mechanic review required`); continue; }
+      const bytes = fs.readFileSync(path.join(LOCAL_REF_DIR, name));
+      verifyReferenceBytes(bytes, entry);
+      const { pcm, sr } = decodeWav(bytes);
       if (pcm.length / sr < 1.0) { qcLog.push(`REJECT local/${name}: shorter than 1.0s`); continue; }
       const full = resampleTo(pcm, sr, SR);
       if (rmsOf(full) < 0.01) { qcLog.push(`REJECT local/${name}: near-silent`); continue; }
@@ -338,7 +360,7 @@ if (fs.existsSync(LOCAL_REF_DIR)) {
       }
       // Curated real recordings always get dense chunk coverage
       const starts = selectChunks(full, MAX_CHUNKS_LOCAL);
-      const meta = deriveMeta(name);
+      const meta = { label: entry.label, fault_type: entry.fault_type, severity: entry.severity };
       for (const s of starts) {
         const base = rmsNormalize(full.slice(s, s + WIN));
         const variants = [
@@ -355,11 +377,16 @@ if (fs.existsSync(LOCAL_REF_DIR)) {
           faults.push({ ...meta, source_file: name, variant: vname, q: quantize(embed(w)) });
         }
       }
-      qcLog.push(`OK     local/${name}: ${starts.length} chunk(s) x 6 variants`);
+      localSourcesIncluded.add(entry.storagePath);
+      qcLog.push(`OK     local/${name}: ${starts.length} chunk(s) x 8 variants`);
     } catch (e) {
       qcLog.push(`REJECT local/${name}: ${e.message}`);
+      if (entry) throw new Error(`Reference build stopped without publishing: local/${name}: ${e.message}`);
     }
   }
+}
+for (const entry of baselineLocal) {
+  if (!localSourcesIncluded.has(entry.storagePath)) throw new Error(`Pinned local reference missing or rejected: ${entry.storagePath}`);
 }
 
 // ─── Build anchors ──────────────────────────────────────────────────
@@ -495,7 +522,14 @@ const artifact = {
   faults,
   anchors
 };
-fs.writeFileSync(OUT, JSON.stringify(artifact));
+for (const entry of approved) {
+  if (!faults.some(f => f.source_file === entry.storagePath)) throw new Error(`Approved reference failed quality checks or family balancing: ${entry.storagePath}`);
+}
+if (!faults.length || !anchors.some(a => a.kind === 'healthy') || !anchors.some(a => a.kind === 'interferer')) throw new Error('Incomplete reference artifact; nothing published');
+artifact.reference_sources = [...selected, ...baselineLocal].map(({ storagePath, sha256, verified_by, verified_at, origin }) => ({ storagePath, sha256, verified_by, verified_at, origin }));
+fs.mkdirSync(path.dirname(OUT), { recursive: true });
+fs.writeFileSync(`${OUT}.tmp`, JSON.stringify(artifact));
+fs.renameSync(`${OUT}.tmp`, OUT);
 fs.writeFileSync(path.join(ROOT, 'scratch', 'factory_qc_log.txt'), qcLog.join('\n'));
 console.log(`\n[Factory] QC log:`);
 for (const l of qcLog.filter(l => l.startsWith('REJECT'))) console.log('  ' + l);

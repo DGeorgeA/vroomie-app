@@ -240,7 +240,9 @@ export default function AnalysisHistory({
                         <span className="text-zinc-600">•</span>
                         <div className="flex items-center gap-1.5 text-zinc-400 font-medium">
                           <Activity className="w-4 h-4 text-yellow-500/80" /> 
-                          {(analysis.confidence_score || 0).toFixed(1)}% Confidence
+                          {analysis.anomalies_detected?.some(a => a.isPossibleOnly)
+                            ? 'Possible trace - check required'
+                            : `${(analysis.confidence_score || 0).toFixed(1)}% Match strength`}
                         </div>
                       </div>
                     </div>

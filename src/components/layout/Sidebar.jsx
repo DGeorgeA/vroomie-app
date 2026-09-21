@@ -21,6 +21,8 @@ import {
   MessageSquare,
 } from 'lucide-react';
 
+const INTERNAL_TOOLS_ENABLED = import.meta.env.DEV || import.meta.env.VITE_ENABLE_INTERNAL_TOOLS === 'true';
+
 // ─── Active routes (fully implemented) ──────────────────────────────────────
 const ACTIVE_ITEMS = [
   { name: 'Dashboard',         path: '/',           icon: LayoutDashboard },
@@ -59,7 +61,7 @@ const Sidebar = React.memo(function Sidebar({ onFeedbackOpen }) {
   }, [isSidebarCollapsed]);
 
   const activeLinks = [...ACTIVE_ITEMS];
-  if (showValidationMenu) {
+  if (INTERNAL_TOOLS_ENABLED && showValidationMenu) {
     activeLinks.push({ name: 'Validate Audio', path: '/validate-audio', icon: ShieldCheck });
     activeLinks.push({ name: 'Test Detection', path: '/test-detection', icon: FlaskConical });
   }
