@@ -10,18 +10,28 @@ import { Logger } from '../lib/logger';
  * when the table doesn't exist or RLS blocks during the auth flow.
  */
 
+function getEmailRedirectTo() {
+  return import.meta.env.MODE === 'production'
+    ? 'https://vroomie.in/'
+    : window.location.origin;
+}
+
 export async function signUp(email, password) {
   try {
-    const { data, error } = await supabase.auth.signUp({ email, password });
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: getEmailRedirectTo() }
+    });
     
     if (error) {
       Logger.error('Sign up failed', error);
-      throw new Error(error.message || 'Sign up failed. Please try again.');
+      throw error;
     }
     
-    // After successful auth signup, lazily create subscriber record
-    if (data.user) {
-      await ensureSubscriberRecord(data.user.id, data.user.email);
+    // Email-confirmation signups have no session yet, so RLS cannot write this row.
+    if (data.session?.user) {
+      await ensureSubscriberRecord(data.session.user.id, data.session.user.email);
     }
     
     return data;
@@ -32,13 +42,22 @@ export async function signUp(email, password) {
   }
 }
 
+export async function resendSignUpConfirmation(email) {
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email,
+    options: { emailRedirectTo: getEmailRedirectTo() }
+  });
+  if (error) throw error;
+}
+
 export async function signIn(email, password) {
   try {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     
     if (error) {
       Logger.error('Sign in failed', error);
-      throw new Error(error.message || 'Sign in failed. Check your credentials.');
+      throw error;
     }
     
     // Ensure subscriber record exists on login too (handles legacy users)

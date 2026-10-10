@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { signIn, signUp } from '../services/authService';
+import { resendSignUpConfirmation, signIn, signUp } from '../services/authService';
 import { LogIn, UserPlus, Mail, Lock, AlertCircle, Loader2, Zap } from 'lucide-react';
 import VroomieLogo from '@/components/ui/VroomieLogo';
 
@@ -12,6 +12,27 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState('');
+  const [confirmationEmail, setConfirmationEmail] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown === 0) return;
+    const timer = window.setTimeout(() => setResendCooldown(resendCooldown - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
+
+  const authErrorMessage = (err) => {
+    if (err?.code === 'email_address_not_authorized') {
+      return 'Confirmation email delivery is unavailable. Please contact Vroomie support.';
+    }
+    if (err?.code === 'over_email_send_rate_limit' || err?.status === 429) {
+      return 'Too many confirmation emails were requested. Please try again later.';
+    }
+    if (err?.code === 'email_not_confirmed') {
+      return 'Please confirm your email before signing in. You can resend the link below.';
+    }
+    return err?.message || 'Authentication failed. Please try again.';
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -21,15 +42,38 @@ export default function LoginPage() {
 
     try {
       if (isSignUp) {
-        await signUp(email, password);
-        setSuccess('Account created! Check your email to confirm, then sign in.');
+        const data = await signUp(email, password);
+        if (data.session) {
+          navigate('/');
+          return;
+        }
+        setConfirmationEmail(email.trim());
+        setResendCooldown(60);
+        setSuccess('Check your inbox and spam folder for a confirmation link. If none arrives, resend it below or sign in if you already have an account.');
         setIsSignUp(false);
       } else {
         await signIn(email, password);
         navigate('/');
       }
     } catch (err) {
-      setError(err.message || 'Authentication failed');
+      if (err?.code === 'email_not_confirmed') setConfirmationEmail(email.trim());
+      setError(authErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (!confirmationEmail || loading || resendCooldown > 0) return;
+    setError('');
+    setSuccess('');
+    setLoading(true);
+    try {
+      await resendSignUpConfirmation(confirmationEmail);
+      setResendCooldown(60);
+      setSuccess('If this address is awaiting confirmation, a new link has been requested. Check your inbox and spam folder.');
+    } catch (err) {
+      setError(authErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -74,6 +118,7 @@ export default function LoginPage() {
                 <input
                   id="auth-email"
                   type="email"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-10 pr-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white placeholder-gray-600 focus:outline-none focus:border-yellow-400/50 focus:ring-1 focus:ring-yellow-400/20 transition-all"
@@ -91,6 +136,7 @@ export default function LoginPage() {
                 <input
                   id="auth-password"
                   type="password"
+                  autoComplete={isSignUp ? 'new-password' : 'current-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full pl-10 pr-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white placeholder-gray-600 focus:outline-none focus:border-yellow-400/50 focus:ring-1 focus:ring-yellow-400/20 transition-all"
@@ -103,7 +149,7 @@ export default function LoginPage() {
 
             {/* Error */}
             {error && (
-              <div className="flex items-center gap-2 bg-red-500/10 border border-red-500/20 rounded-xl p-3 text-red-400 text-sm">
+              <div role="alert" className="flex items-center gap-2 bg-red-500/10 border border-red-500/20 rounded-xl p-3 text-red-400 text-sm">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 {error}
               </div>
@@ -111,7 +157,7 @@ export default function LoginPage() {
 
             {/* Success */}
             {success && (
-              <div className="flex items-center gap-2 bg-green-500/10 border border-green-500/20 rounded-xl p-3 text-green-400 text-sm">
+              <div role="status" className="flex items-center gap-2 bg-green-500/10 border border-green-500/20 rounded-xl p-3 text-green-400 text-sm">
                 <Zap className="w-4 h-4 shrink-0" />
                 {success}
               </div>
@@ -134,11 +180,23 @@ export default function LoginPage() {
             </button>
           </form>
 
+          {!isSignUp && confirmationEmail && (
+            <button
+              type="button"
+              onClick={handleResend}
+              disabled={loading || resendCooldown > 0}
+              className="mt-4 w-full flex items-center justify-center gap-2 text-sm text-yellow-400 hover:text-yellow-300 disabled:text-gray-500 disabled:cursor-not-allowed"
+            >
+              <Mail className="w-4 h-4" />
+              {resendCooldown > 0 ? `Resend link in ${resendCooldown}s` : 'Resend confirmation link'}
+            </button>
+          )}
+
           {/* Toggle */}
           <div className="mt-6 text-center">
             <button
               id="auth-toggle"
-              onClick={() => { setIsSignUp(!isSignUp); setError(''); setSuccess(''); }}
+              onClick={() => { setIsSignUp(!isSignUp); setError(''); setSuccess(''); setConfirmationEmail(''); }}
               className="text-sm text-gray-400 hover:text-yellow-400 transition-colors"
             >
               {isSignUp ? 'Already have an account? Sign in' : "Don't have an account? Sign up"}
