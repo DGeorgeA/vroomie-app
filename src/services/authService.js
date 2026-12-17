@@ -12,7 +12,7 @@ import { Logger } from '../lib/logger';
 
 function getEmailRedirectTo() {
   return import.meta.env.MODE === 'production'
-    ? 'https://vroomie.in/'
+    ? 'https://vroomie.in/auth-confirm.html'
     : window.location.origin;
 }
 
@@ -164,3 +164,4 @@ export function onAuthStateChange(callback) {
     callback(event, session);
   });
 }
+

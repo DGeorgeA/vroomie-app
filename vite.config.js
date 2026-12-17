@@ -31,6 +31,7 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
+        navigateFallbackDenylist: [/^\/auth-confirm\.html$/],
         // Exclude the worklet from SW precache (it must be loaded by AudioContext directly)
         globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,woff2,wasm,json}'],
         globIgnores: ['**/audio-processor.worklet.js'],
@@ -111,3 +112,4 @@ export default defineConfig({
     }
   }
 })
+

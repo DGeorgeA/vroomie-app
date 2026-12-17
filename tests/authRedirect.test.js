@@ -31,7 +31,7 @@ describe('signup confirmation redirect', () => {
     expect(supabase.auth.signUp).toHaveBeenCalledWith({
       email: 'user@example.com',
       password: 'password123',
-      options: { emailRedirectTo: 'https://vroomie.in/' }
+      options: { emailRedirectTo: 'https://vroomie.in/auth-confirm.html' }
     });
   });
 
@@ -65,7 +65,7 @@ describe('signup confirmation redirect', () => {
     expect(supabase.auth.resend).toHaveBeenCalledWith({
       type: 'signup',
       email: 'user@example.com',
-      options: { emailRedirectTo: 'https://vroomie.in/' }
+      options: { emailRedirectTo: 'https://vroomie.in/auth-confirm.html' }
     });
   });
 
@@ -93,3 +93,4 @@ describe('signup confirmation redirect', () => {
     });
   });
 });
+
