@@ -1,0 +1,12 @@
+.vr-startup{position:fixed;inset:0;z-index:20000;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:#080b0d;color:#f5f7f8;transition:opacity .45s ease-out;overflow:hidden;font-family:system-ui,sans-serif}
+.vr-startup strong{font-size:1.8rem;color:#f8d34e}.vr-startup p{font-size:.9rem;color:#a9b2b9;margin:0}
+.vr-mascot-stage{position:relative;width:min(260px,65vw);flex-shrink:0;z-index:1;animation:vr-arrive .5s ease-out both}
+.vr-mascot-stage>img{display:block;width:100%;height:auto}
+.vr-eyelid{position:absolute;background:#f8d34e;border-bottom:2px solid #080b0d;border-radius:50%;transform:scaleY(0);transform-origin:top;animation:vr-blink 2s linear both;pointer-events:none}
+.vr-eye-left{left:8%;top:49.5%;width:6.5%;height:8%}.vr-eye-right{left:47%;top:49%;width:10%;height:10%}
+.vr-smoke{position:absolute;bottom:-12vh;width:min(700px,100vw);max-height:65vh;object-fit:contain;opacity:0;pointer-events:none;animation:vr-smoke 2.3s ease-out both}
+.vr-leaving{opacity:0;pointer-events:none}
+@keyframes vr-arrive{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes vr-blink{0%,25%,36%,57%,68%,100%{transform:scaleY(0)}30%,32%,62%,64%{transform:scaleY(1)}}
+@keyframes vr-smoke{0%,50%{opacity:0;transform:translateY(15%) scale(.8)}100%{opacity:.55;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.vr-mascot-stage,.vr-eyelid,.vr-smoke{animation:none}.vr-smoke{display:none}.vr-startup{transition:none}}
