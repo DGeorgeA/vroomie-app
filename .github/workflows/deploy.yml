@@ -45,10 +45,32 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v4
       - name: Upload artifact
+        id: upload
         uses: actions/upload-pages-artifact@v5.0.1
         with:
           # Upload entire repository
           path: './dist'
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5.0.1
+        uses: actions/github-script@v8
+        env:
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const { data } = await github.request('POST /repos/{owner}/{repo}/pages/deployments', {
+              owner, repo, artifact_id: Number(process.env.ARTIFACT_ID),
+              pages_build_version: context.sha, oidc_token: await core.getIDToken()
+            });
+            core.setOutput('page_url', data.page_url);
+            for (let attempt = 0; attempt < 90; attempt++) {
+              const result = await github.request('GET /repos/{owner}/{repo}/pages/deployments/{id}', {
+                owner, repo, id: data.id
+              });
+              if (result.data.status === 'succeed') return;
+              if (['deployment_failed','deployment_content_failed','deployment_cancelled','deployment_lost'].includes(result.data.status))
+                throw new Error('Pages deployment: ' + result.data.status);
+              await new Promise(resolve => setTimeout(resolve, 5000));
+            }
+            throw new Error('Pages deployment did not complete within the polling window');
+
