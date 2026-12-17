@@ -55,6 +55,7 @@ export default function VroomieLogin({ auth, navigate, onAuthenticated }) {
   const linkClass = 'w-full mt-4 text-sm text-yellow-300 disabled:opacity-50';
   return <main className="min-h-screen bg-zinc-950 text-white flex items-center justify-center p-6">
     <section className="w-full max-w-md rounded-2xl border border-yellow-400/20 bg-zinc-900 p-7">
+      <img src="/auth-confirm-mascot.png" alt="" width="76" height="76" />
       <p className="text-yellow-400 text-3xl font-bold mb-3">Vroomie</p>
       <h1 className="text-xl mb-2">{mode === 'signup' ? 'Create your account' : mode === 'reset' ? 'Reset your password' : 'Welcome back'}</h1>
       <p className="text-gray-400 text-sm mb-6">{mode === 'reset' ? 'Enter the email you used to register with Vroomie.' : 'Your vehicle insights, in one place.'}</p>

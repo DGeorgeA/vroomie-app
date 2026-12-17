@@ -1,6 +1,21 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <script>
+      // Older Android releases request a confirmation redirect to the site root.
+      if (location.pathname === '/') {
+        const query = new URLSearchParams(location.search);
+        const fragment = new URLSearchParams(location.hash.slice(1));
+        const type = query.get('type') || fragment.get('type');
+        if (['signup', 'email', 'recovery'].includes(type) || fragment.has('error_code')) {
+          const target = type === 'recovery' ? '/reset-password.html' : '/auth-confirm.html';
+          for (const key of ['type', 'token_hash', 'error', 'error_code']) {
+            if (query.has(key)) fragment.set(key, query.get(key));
+          }
+          location.replace(target + '#' + fragment.toString());
+        }
+      }
+    </script>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/jpeg" href="/favicon.jpg" />
     <link rel="apple-touch-icon" href="/favicon.jpg" />

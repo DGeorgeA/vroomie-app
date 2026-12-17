@@ -26,23 +26,31 @@ async function start() {
   const type = query.get('type') || hash.get('type');
   if (!['recovery', 'signup', 'email'].includes(type)) throw new Error('Open the confirmation or password-reset link from your Vroomie email.');
   recovery = type === 'recovery';
-  if (query.get('token_hash')) {
-    const session = await api('verify', 'POST', { token_hash: query.get('token_hash'), type });
+  const tokenHash = query.get('token_hash') || hash.get('token_hash');
+  if (tokenHash) {
+    const session = await api('verify', 'POST', { token_hash: tokenHash, type });
     accessToken = session.access_token;
   } else accessToken = hash.get('access_token');
   if (!accessToken) throw new Error('This link is incomplete. Request a fresh link in Vroomie.');
   const user = await api('user', 'GET');
   if (!user.id || !user.email_confirmed_at) throw new Error('We could not verify this account. Please request a fresh link.');
   if (recovery) {
+    history.replaceState(null, '', '/reset-password.html');
     document.getElementById('title').textContent = 'Choose a new password';
     status.textContent = 'Your reset link is verified. Enter your new password below.';
     form.hidden = false;
   } else {
+    document.getElementById('title').textContent = 'Welcome to Vroomie';
     status.textContent = 'Your email is confirmed. Return to Vroomie and sign in.';
     await api('logout?scope=local', 'POST').catch(() => {});
     accessToken = undefined;
   }
 }
+document.getElementById('show-password').addEventListener('change', event => {
+  const type = event.target.checked ? 'text' : 'password';
+  document.getElementById('password').type = type;
+  document.getElementById('confirm-password').type = type;
+});
 form.addEventListener('submit', async event => {
   event.preventDefault(); error.textContent = '';
   if (!recovery || !accessToken) return;
@@ -53,6 +61,7 @@ form.addEventListener('submit', async event => {
   try {
     await api('user', 'PUT', { password });
     form.reset(); form.hidden = true;
+    document.getElementById('title').textContent = 'Password changed';
     status.textContent = 'Your password has been changed. Return to Vroomie and sign in with your new password.';
     await api('logout?scope=local', 'POST').catch(() => {}); accessToken = undefined;
   } catch (err) { error.textContent = err.message || 'Could not update the password. Please try again.'; }
