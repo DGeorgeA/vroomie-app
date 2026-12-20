@@ -6,12 +6,12 @@
 <tr><td style="padding:26px;font-size:16px;line-height:1.55;color:#171717;">
 <h1 style="font-size:22px;line-height:1.3;margin:0 0 14px;color:#171717;">Confirm your Vroomie account</h1>
 <p style="margin:0 0 22px;">Welcome to Vroomie. Confirm your email address to finish creating your account.</p>
-<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#121212" align="center" style="background:#121212;border-radius:6px;"><a href="https://vroomie.in/auth-confirm.html#token_hash={{ .TokenHash }}&amp;type=signup" target="_blank" rel="noopener" style="display:block;padding:15px 23px;color:#ffffff !important;text-decoration:none;font-size:16px;font-weight:bold;line-height:22px;">Confirm my account</a></td></tr></table>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#facc15" align="center" style="background:#facc15;border-radius:6px;"><a href="{{ .ConfirmationURL }}" style="display:block;padding:15px 23px;border:2px solid #facc15;background:#facc15;color:#121212 !important;text-decoration:underline;font-size:16px;font-weight:bold;line-height:22px;">Confirm my account</a></td></tr></table>
 <p style="font-size:14px;margin:22px 0 8px;">If your mail app will not open the button, go to <a href="https://vroomie.in/auth-confirm.html" style="color:#075db4;">Vroomie</a> and enter this six-digit code with your account email to confirm your account:</p>
 <p style="font-size:26px;letter-spacing:5px;font-weight:bold;margin:8px 0 16px;">{{ .Token }}</p>
-<p style="font-size:13px;margin:0 0 8px;">Or copy the complete link:</p>
-<p style="font-size:13px;word-break:break-all;margin:0 0 18px;"><a href="https://vroomie.in/auth-confirm.html#token_hash={{ .TokenHash }}&amp;type=signup" target="_blank" rel="noopener" style="color:#075db4;text-decoration:underline;">https://vroomie.in/auth-confirm.html#token_hash={{ .TokenHash }}&amp;type=signup</a></p>
-<p style="font-size:14px;margin:0 0 18px;">The Vroomie page will ask you to confirm your account. Use the newest email; this link expires after one hour and works once.</p>
+<p style="font-size:13px;margin:0 0 8px;">Or open this complete link:</p>
+<p style="font-size:13px;word-break:break-all;margin:0 0 18px;"><a href="{{ .ConfirmationURL }}" style="color:#075db4;text-decoration:underline;">{{ .ConfirmationURL }}</a></p>
+<p style="font-size:14px;margin:0 0 18px;">After opening the link, Vroomie will show your confirmation result. Use the newest email; this link expires after one hour and works once.</p>
 <p style="font-size:14px;margin:0;">If you did not request this, ignore it. Need help? Email <a href="mailto:contact@itprecept.com" style="color:#075db4;">contact@itprecept.com</a>.</p>
 </td></tr><tr><td style="padding:18px 26px;background:#f8f8f8;color:#555555;font-size:12px;">The Vroomie team &middot; itprecept &middot; <a href="https://vroomie.in" style="color:#075db4;">vroomie.in</a></td></tr>
 </table></td></tr></table></body></html>

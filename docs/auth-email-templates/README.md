@@ -8,7 +8,7 @@ In Supabase Authentication > Emails, replace the Confirm sign up body with confi
 - https://vroomie.in/auth-confirm.html
 - https://vroomie.in/reset-password.html
 
-These templates use a token hash in a URL fragment so the initial website request does not receive the credential. The page verifies it only after the person presses Continue/Confirm. This reduces accidental consumption by preview scanners; it is not a guarantee against scanners that interact with pages. Never add analytics or third-party scripts to callback pages. Disable click tracking/link rewriting for authentication emails in the SMTP provider.
+These templates use Supabase's `{{ .ConfirmationURL }}` for the main button and the visible fallback link. This is the provider-generated URL, which redirects to the allowlisted Vroomie callback page after verification. The emails also include `{{ .Token }}`; if a mail client blocks links or a preview scanner consumes a single-use link, the user can enter that code with their email on the Vroomie page. Never add analytics or third-party scripts to callback pages. Disable click tracking/link rewriting for authentication emails in the SMTP provider.
 
 Legacy ConfirmationURL emails remain supported. New templates are necessary to get the scanner mitigation for future emails. Expired/consumed old links cannot be restored; request a fresh email.
 
