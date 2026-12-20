@@ -11,6 +11,7 @@ const form = document.getElementById('password-form');
 const continueButton = document.getElementById('continue-verification');
 const requestForm = document.getElementById('request-form');
 const requestButton = document.getElementById('request-link');
+const codeForm = document.getElementById('code-form');
 const pageFlow = location.pathname === '/reset-password.html' ? 'recovery' : 'signup';
 let accessToken;
 let recovery = pageFlow === 'recovery';
@@ -45,6 +46,7 @@ async function api(path, method, body) {
 
 function showRequest() {
   requestForm.hidden = false;
+  codeForm.hidden = false;
 }
 function fail(err) {
   status.textContent = 'Unable to complete this request.';
@@ -83,7 +85,7 @@ async function start() {
   }
   if (hash.has('error') || query.has('error') || hash.has('error_code') || query.has('error_code')) throw new Error('This link is invalid or expired. Request a fresh link below and use the newest email.');
   if (!['recovery', 'signup', 'email'].includes(pendingType)) {
-    status.textContent = 'Enter your account email to request a new link.';
+    status.textContent = pageFlow === 'recovery' ? 'Enter the code from your reset email, or request a fresh one.' : 'Enter the code from your confirmation email, or request a fresh one.';
     showRequest(); return;
   }
   tokenHash = query.get('token_hash') || hash.get('token_hash');
@@ -102,6 +104,25 @@ continueButton.addEventListener('click', async () => {
   continueButton.disabled = true; error.textContent = '';
   try { await verify(); } catch (err) { fail(err); }
   finally { continueButton.disabled = false; }
+});
+codeForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = document.getElementById('verify-code');
+  if (button.disabled) return;
+  const email = document.getElementById('code-email').value.trim();
+  const token = document.getElementById('code-value').value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(token)) {
+    error.textContent = 'Enter your account email and the six-digit code from the newest Vroomie email.'; return;
+  }
+  button.disabled = true; error.textContent = '';
+  try {
+    const session = await api('verify', 'POST', { email, token, type: pageFlow === 'recovery' ? 'recovery' : 'email' });
+    accessToken = session.access_token;
+    pendingType = pageFlow;
+    await verify();
+    codeForm.hidden = true;
+  } catch (err) { fail(err); }
+  finally { button.disabled = false; }
 });
 document.getElementById('show-password').addEventListener('change', event => {
   const type = event.target.checked ? 'text' : 'password';
