@@ -111,8 +111,8 @@ codeForm.addEventListener('submit', async event => {
   if (button.disabled) return;
   const email = document.getElementById('code-email').value.trim();
   const token = document.getElementById('code-value').value.trim();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(token)) {
-    error.textContent = 'Enter your account email and the six-digit code from the newest Vroomie email.'; return;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{8}$/.test(token)) {
+    error.textContent = 'Enter your account email and the eight-digit code from the newest Vroomie email.'; return;
   }
   button.disabled = true; error.textContent = '';
   try {
