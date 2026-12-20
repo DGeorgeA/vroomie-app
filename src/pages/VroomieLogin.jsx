@@ -44,7 +44,7 @@ export default function VroomieLogin({ auth, navigate, onAuthenticated }) {
         navigate('/'); return;
       }
       setCooldown(60);
-      setMessage(mode === 'reset' ? 'If this address has a Vroomie account, a password-reset link has been requested. Check your inbox and spam folder.' : 'If this address needs confirmation, a link has been requested. Check your inbox and spam folder. Already registered? Sign in or reset your password.');
+      setMessage(mode === 'reset' ? 'If this address has a Vroomie account, a password-reset link has been requested. Check your inbox and spam folder.' : 'If this is a new account, check your email for the confirmation link. An account that is already confirmed will not get another signup email. Sign in or use Forgot password instead.');
       if (mode !== 'reset') setCanResend(true);
     } catch (err) {
       if (err?.code === 'email_not_confirmed') setCanResend(true);
