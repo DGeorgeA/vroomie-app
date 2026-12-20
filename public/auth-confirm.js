@@ -11,9 +11,9 @@ const form = document.getElementById('password-form');
 const continueButton = document.getElementById('continue-verification');
 const requestForm = document.getElementById('request-form');
 const requestButton = document.getElementById('request-link');
-const requestType = document.getElementById('request-type');
+const pageFlow = location.pathname === '/reset-password.html' ? 'recovery' : 'signup';
 let accessToken;
-let recovery = location.pathname === '/reset-password.html';
+let recovery = pageFlow === 'recovery';
 let pendingType;
 let tokenHash;
 let nextRequestAt = 0;
@@ -44,7 +44,6 @@ async function api(path, method, body) {
 }
 
 function showRequest() {
-  requestType.value = recovery ? 'recovery' : 'signup';
   requestForm.hidden = false;
 }
 function fail(err) {
@@ -79,7 +78,9 @@ async function verify() {
 }
 async function start() {
   pendingType = query.get('type') || hash.get('type');
-  if (['recovery', 'signup', 'email'].includes(pendingType)) recovery = pendingType === 'recovery';
+  if (pendingType && (pendingType === 'recovery' ? 'recovery' : 'signup') !== pageFlow) {
+    throw new Error('This link opened the wrong Vroomie page. Request a fresh link below.');
+  }
   if (hash.has('error') || query.has('error') || hash.has('error_code') || query.has('error_code')) throw new Error('This link is invalid or expired. Request a fresh link below and use the newest email.');
   if (!['recovery', 'signup', 'email'].includes(pendingType)) {
     status.textContent = 'Enter your account email to request a new link.';
@@ -131,9 +132,9 @@ requestForm.addEventListener('submit', async event => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { error.textContent = 'Enter a valid email address.'; return; }
   requesting = true; requestButton.disabled = true; error.textContent = '';
   try {
-    if (requestType.value === 'recovery') await api('recover?redirect_to=' + encodeURIComponent('https://vroomie.in/reset-password.html'), 'POST', { email });
+    if (pageFlow === 'recovery') await api('recover?redirect_to=' + encodeURIComponent('https://vroomie.in/reset-password.html'), 'POST', { email });
     else await api('resend?redirect_to=' + encodeURIComponent('https://vroomie.in/auth-confirm.html'), 'POST', { type: 'signup', email });
-    status.textContent = requestType.value === 'recovery' ? 'If this address has a Vroomie account, a reset email has been requested. Use the newest email. Check Spam and mark Vroomie as Not spam if needed.' : 'If this account needs confirmation, an email has been requested. Already confirmed? Sign in or request a password reset.';
+    status.textContent = pageFlow === 'recovery' ? 'If this address has a Vroomie account, a reset email has been requested. Use the newest email. Check Spam and mark Vroomie as Not spam if needed.' : 'If this account needs confirmation, an email has been requested. Already confirmed? Sign in or request a password reset.';
     nextRequestAt = Date.now() + 60000;
   } catch (err) { error.textContent = err.message; }
   finally { requesting = false; updateCooldown(); }
