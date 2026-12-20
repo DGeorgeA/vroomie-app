@@ -35,7 +35,7 @@ export default function VroomieLogin({ auth, navigate, onAuthenticated }) {
     try {
       let result;
       if (resend) result = await auth.resend({ type: 'signup', email: address, options: { emailRedirectTo: redirectTo } });
-      else if (mode === 'reset') result = await auth.resetPasswordForEmail(address, { redirectTo });
+      else if (mode === 'reset') result = await auth.resetPasswordForEmail(address, { redirectTo: 'https://vroomie.in/reset-password.html' });
       else if (mode === 'signup') result = await auth.signUp({ email: address, password, options: { emailRedirectTo: redirectTo } });
       else result = await auth.signInWithPassword({ email: address, password });
       if (result.error) throw result.error;
